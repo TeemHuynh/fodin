@@ -2,16 +2,12 @@ extends Node2D
 
 @export var player_scene: PackedScene = preload("res://scenes/player.tscn")
 @export var ant_scene: PackedScene = preload("res://scenes/ant.tscn")
+@export var max_ants: int = 4
+@export var edge_margin: float = 30.0  # Keeps ants from spawning right on a ledge
+@export var ant_half_height: float = 12.0
 
 @onready var players_container: Node2D = $Players
 @onready var enemies_container: Node2D = $Enemies
-
-# Platform spawn coordinates (X, Y)
-const ANT_SPAWN_POINTS: Array[Vector2] = [
-	Vector2(-250.0, 160.0),  # Ground (left)
-	Vector2(250.0, 160.0),   # Ground (right)
-	Vector2(0.0, 30.0),      # Platform1
-]
 
 var _ant_counter: int = 0
 
@@ -26,9 +22,8 @@ func _ready() -> void:
 	for peer_id in multiplayer.get_peers():
 		_spawn_player(peer_id)
 
-	# Spawn initial ants on the server
-	for spawn_pos in ANT_SPAWN_POINTS:
-		_spawn_ant(spawn_pos)
+	for i in range(max_ants):
+		_spawn_ant_random()
 
 
 func _spawn_player(peer_id: int) -> void:
@@ -48,20 +43,37 @@ func _despawn_player(peer_id: int) -> void:
 		print("[SERVER] Despawned player for peer ", peer_id)
 
 
-func _spawn_ant(spawn_pos: Vector2) -> void:
+func _get_random_surface_point() -> Vector2:
+	var surfaces := get_tree().get_nodes_in_group("spawn_surfaces")
+	if surfaces.is_empty():
+		return Vector2(0.0, 100.0)
+
+	var surface: Node2D = surfaces.pick_random()
+	var col := surface.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if not col or not (col.shape is RectangleShape2D):
+		return surface.global_position
+
+	var size: Vector2 = col.shape.size * col.global_scale
+	var half_w: float = maxf(0.0, (size.x * 0.5) - edge_margin)
+	var random_x: float = col.global_position.x + randf_range(-half_w, half_w)
+	var surface_top_y: float = col.global_position.y - (size.y * 0.5) - ant_half_height
+
+	return Vector2(random_x, surface_top_y)
+
+
+func _spawn_ant_random() -> void:
 	_ant_counter += 1
 	var ant := ant_scene.instantiate()
 	ant.name = "Ant_%d" % _ant_counter
-	ant.global_position = spawn_pos
+	ant.global_position = _get_random_surface_point()
 	enemies_container.add_child(ant)
-	
-	# Automatically respawn this ant 4 seconds after it dies
-	ant.tree_exited.connect(_on_ant_died.bind(spawn_pos))
+
+	ant.tree_exited.connect(_on_ant_died)
 
 
-func _on_ant_died(spawn_pos: Vector2) -> void:
+func _on_ant_died() -> void:
 	if not is_inside_tree() or not multiplayer.is_server():
 		return
 	await get_tree().create_timer(4.0).timeout
 	if is_inside_tree():
-		_spawn_ant(spawn_pos)
+		_spawn_ant_random()

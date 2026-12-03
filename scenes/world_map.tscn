@@ -14,7 +14,7 @@ size = Vector2(1000, 20)
 [node name="WorldMap" type="Node2D" unique_id=526771246]
 script = ExtResource("1_oru6e")
 
-[node name="Ground" type="StaticBody2D" parent="." unique_id=39543764]
+[node name="Ground" type="StaticBody2D" parent="." unique_id=39543764 groups=["spawn_surfaces"]]
 position = Vector2(0, 200)
 script = ExtResource("2_u82pb")
 platform_size = Vector2(2000, 20)
@@ -40,8 +40,8 @@ position = Vector2(0, 50)
 _spawnable_scenes = PackedStringArray("uid://cpo5vads42dj5")
 spawn_path = NodePath("../Players")
 
-[node name="Platform1" type="StaticBody2D" parent="." unique_id=569704105]
-position = Vector2(-572, 30)
+[node name="Platform1" type="StaticBody2D" parent="." unique_id=569704105 groups=["spawn_surfaces"]]
+position = Vector2(-574, 42)
 metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platform1" unique_id=1689142170]
@@ -57,7 +57,7 @@ offset_bottom = -1.0
 color = Color(0.22745098, 0.49019608, 0.26666668, 1)
 
 [node name="Ladder" parent="." unique_id=6895772 instance=ExtResource("3_pls23")]
-position = Vector2(0, 100)
+position = Vector2(-2, 102)
 
 [node name="Enemies" type="Node2D" parent="." unique_id=218236073]
 

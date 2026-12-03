@@ -2,8 +2,15 @@ extends CharacterBody2D
 
 signal stats_changed
 
-@export var move_speed: float = 280.0
-@export var jump_velocity: float = -520.0
+@export_group("MapleStory Physics")
+@export var move_speed: float = 200.0       # Base 100% walk speed
+@export var ground_accel: float = 2000.0    # Snappy start
+@export var ground_friction: float = 1950.0 # Slight grounded stop
+@export var jump_velocity: float = -580.0   # Crisp jump impulse
+@export var fall_gravity: float = 1950.0    # Heavy gravity (kills floatiness)
+@export var max_fall_speed: float = 670.0   # Classic MS terminal velocity
+@export var air_accel: float = 120.0        # Tiny mid-air drift (0 = fully locked)
+@export var air_brake: float = 600.0        # Counter-steering against your jump momentum
 @export var climb_speed: float = 160.0
 
 @export_group("Combat")
@@ -80,19 +87,21 @@ func _physics_process(delta: float) -> void:
 	else:
 		_process_normal_movement(delta)
 
-	if not _is_climbing and Input.is_action_just_pressed("attack"):
-		var now: int = Time.get_ticks_msec()
-		if now - _last_attack_ms >= attack_cooldown_ms:
-			_last_attack_ms = now
-			request_attack.rpc_id(1)
+	if not _is_climbing and Input.is_action_pressed("attack"):
+			var now: int = Time.get_ticks_msec()
+			if now - _last_attack_ms >= attack_cooldown_ms:
+				_last_attack_ms = now
+				request_attack.rpc_id(1)
 
 	move_and_slide()
 
 
 func _process_normal_movement(delta: float) -> void:
+	# 1. Heavy MapleStory gravity with terminal velocity
 	if not is_on_floor():
-		velocity.y += gravity * delta
+		velocity.y = minf(velocity.y + fall_gravity * delta, max_fall_speed)
 
+	# 2. Grab a ladder if overlapping and pressing Up or Down
 	if not _overlapping_ladders.is_empty():
 		var vertical_input: float = Input.get_axis("move_up", "move_down")
 		if vertical_input != 0.0:
@@ -101,20 +110,31 @@ func _process_normal_movement(delta: float) -> void:
 			_start_climbing(_overlapping_ladders.back())
 			return
 
+	# 3. Horizontal movement: snappy on ground, momentum-locked in the air
+	var direction: float = Input.get_axis("move_left", "move_right")
+	if is_on_floor():
+		if direction != 0.0:
+			velocity.x = move_toward(velocity.x, direction * move_speed, ground_accel * delta)
+			sprite.flip_h = direction < 0.0
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, ground_friction * delta)
+	else:
+			if direction != 0.0:
+				# Check if pressing the opposite direction of current horizontal momentum
+				var is_braking: bool = velocity.x != 0.0 and signf(direction) != signf(velocity.x)
+				if is_braking:
+					# Brake strongly toward 0 without doing a full-speed mid-air U-turn
+					velocity.x = move_toward(velocity.x, 0.0, air_brake * delta)
+				else:
+					velocity.x = move_toward(velocity.x, direction * move_speed, air_accel * delta)
+	# 4. Jump or drop through one-way platforms (Down + Jump)
 	if is_on_floor() and Input.is_action_just_pressed("jump"):
 		if Input.is_action_pressed("move_down"):
 			position.y += 2.0
 		else:
 			velocity.y = jump_velocity
-
-	var direction: float = Input.get_axis("move_left", "move_right")
-	if direction != 0.0:
-		velocity.x = direction * move_speed
-		sprite.flip_h = direction < 0.0
-	else:
-		velocity.x = move_toward(velocity.x, 0.0, move_speed)
-
-
+			
+			
 func _process_climbing() -> void:
 	var vertical_input: float = Input.get_axis("move_up", "move_down")
 	velocity.x = 0.0

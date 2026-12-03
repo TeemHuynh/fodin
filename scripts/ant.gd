@@ -10,6 +10,11 @@ extends CharacterBody2D
 @export var chase_speed: float = 135.0
 @export var aggro_duration: float = 6.0
 
+@export_group("Knockback")
+@export var knockback_threshold_pct: float = 0.35  # 35% of 30 HP = 11+ dmg to knock back
+@export var knockback_speed: float = 220.0
+@export var knockback_duration: float = 0.18
+
 @export_group("Contact Damage")
 @export var contact_damage: int = 12
 @export var contact_range_x: float = 34.0
@@ -23,6 +28,7 @@ var _idle_timer: float = 0.0
 var _patrol_timer: float = 2.0
 var _aggro_target: Node2D = null
 var _aggro_timer: float = 0.0
+var _knockback_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -41,6 +47,21 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += gravity * delta
+	
+	# Handle knockback stun before normal AI
+	if _knockback_timer > 0.0:
+		_knockback_timer -= delta
+		# Keep the ant from getting knocked off platform edges (MapleStory-style)
+		if is_on_floor() and velocity.x != 0.0:
+			var slide_dir: int = 1 if velocity.x > 0.0 else -1
+			ledge_check.position.x = 20.0 * slide_dir
+			ledge_check.force_raycast_update()
+			if not ledge_check.is_colliding():
+				velocity.x = 0.0
+		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
+		move_and_slide()
+		_check_player_contact()
+		return
 	
 	if is_instance_valid(_aggro_target) and _aggro_timer > 0.0:
 		_aggro_timer -= delta
@@ -78,7 +99,6 @@ func _process_patrol(delta: float) -> void:
 func _process_chase() -> void:
 	var dx: float = _aggro_target.global_position.x - global_position.x
 	
-	# Small deadzone so the ant doesn't jitter when directly underneath the player
 	if absf(dx) <= 12.0:
 		velocity.x = 0.0
 		return
@@ -89,12 +109,11 @@ func _process_chase() -> void:
 		_update_ledge_ray()
 		ledge_check.force_raycast_update()
 	
-	# Stop at platform edges instead of walking off into the void
 	if is_on_floor() and not ledge_check.is_colliding():
 		velocity.x = 0.0
 		return
 	
-	velocity.x = facing_dir * chase_speed
+	velocity.x = facing_dir * move_speed
 
 
 func _check_player_contact() -> void:
@@ -123,11 +142,17 @@ func take_damage(amount: int, is_crit: bool = false, attacker: Node = null) -> v
 	current_hp = maxi(0, current_hp - amount)
 	_show_damage_effect.rpc(amount, is_crit)
 	
-	# Lock onto the player who hit us and reset the aggro timer
 	if is_instance_valid(attacker) and attacker is Node2D:
 		_aggro_target = attacker
 		_aggro_timer = aggro_duration
 		_idle_timer = 0.0
+		
+		# Apply knockback only if the hit meets the damage threshold
+		var kb_threshold: int = int(ceil(max_hp * knockback_threshold_pct))
+		if amount >= kb_threshold:
+			var push_dir: float = 1.0 if global_position.x >= attacker.global_position.x else -1.0
+			velocity.x = push_dir * knockback_speed
+			_knockback_timer = knockback_duration
 	
 	if current_hp <= 0:
 		if is_instance_valid(attacker) and attacker.has_method("grant_exp"):

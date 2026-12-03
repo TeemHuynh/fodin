@@ -7,7 +7,7 @@ const DEFAULT_BINDS: Dictionary = {
 	"move_right": KEY_RIGHT,
 	"move_up": KEY_UP,
 	"move_down": KEY_DOWN,
-	"jump": KEY_SPACE,
+	"jump": KEY_ALT,
 	"attack": KEY_CTRL,
 }
 

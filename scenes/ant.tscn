@@ -19,6 +19,9 @@ properties/2/replication_mode = 1
 [node name="ant" type="CharacterBody2D" unique_id=849045010]
 collision_layer = 4
 script = ExtResource("1_4s44o")
+move_speed = 40.0
+knockback_threshold_pct = 0.15
+knockback_duration = 0.2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2018879401]
 shape = SubResource("RectangleShape2D_ksxqp")
