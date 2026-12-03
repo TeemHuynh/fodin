@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://t8k3c8bws3ih" path="res://scripts/player.gd" id="1_g2els"]
 [ext_resource type="Texture2D" uid="uid://byr02dn41wu13" path="res://icon.svg" id="2_qhqgy"]
+[ext_resource type="Script" uid="uid://dwv8bcwjdlgix" path="res://scripts/player_hud.gd" id="3_qhqgy"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ksxqp"]
 size = Vector2(40, 64)
@@ -15,6 +16,7 @@ properties/1/spawn = true
 properties/1/replication_mode = 1
 
 [node name="Player" type="CharacterBody2D" unique_id=429576510]
+collision_layer = 2
 script = ExtResource("1_g2els")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1147776364]
@@ -29,3 +31,6 @@ position_smoothing_enabled = true
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=1338916946]
 replication_config = SubResource("SceneReplicationConfig_pqap4")
+
+[node name="player_hud" type="CanvasLayer" parent="." unique_id=1845349429]
+script = ExtResource("3_qhqgy")

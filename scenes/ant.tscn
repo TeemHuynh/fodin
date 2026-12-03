@@ -1,0 +1,38 @@
+[gd_scene format=3 uid="uid://hygw2d68dbcm"]
+
+[ext_resource type="Script" uid="uid://c166veir46viw" path="res://scripts/ant.gd" id="1_4s44o"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ksxqp"]
+size = Vector2(36, 22)
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_4guct"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:current_hp")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:facing_dir")
+properties/2/spawn = true
+properties/2/replication_mode = 1
+
+[node name="ant" type="CharacterBody2D" unique_id=849045010]
+collision_layer = 4
+script = ExtResource("1_4s44o")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2018879401]
+shape = SubResource("RectangleShape2D_ksxqp")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=718363625]
+offset_left = -18.0
+offset_top = -11.0
+offset_right = 18.0
+offset_bottom = 11.0
+color = Color(0.47843137, 0.12156863, 0.12156863, 1)
+
+[node name="LedgeCheck" type="RayCast2D" parent="." unique_id=835779959]
+position = Vector2(20, 0)
+target_position = Vector2(0, 24)
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=863185149]
+replication_config = SubResource("SceneReplicationConfig_4guct")

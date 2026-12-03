@@ -1,27 +1,34 @@
 [gd_scene format=3 uid="uid://bg8btqdoobvlk"]
 
 [ext_resource type="Script" uid="uid://rhhx7bio1x6t" path="res://scripts/world_map.gd" id="1_oru6e"]
+[ext_resource type="Script" uid="uid://uce7hgbwbjsh" path="res://scripts/platformtool.gd" id="2_u82pb"]
+[ext_resource type="PackedScene" uid="uid://b8ck5ryqi7oqi" path="res://scenes/ladder.tscn" id="3_pls23"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_ksxqp"]
-size = Vector2(1200, 40)
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_u82pb"]
+resource_local_to_scene = true
+size = Vector2(2000, 20)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_sv0dw"]
-size = Vector2(300, 20)
+size = Vector2(1000, 20)
 
 [node name="WorldMap" type="Node2D" unique_id=526771246]
 script = ExtResource("1_oru6e")
 
 [node name="Ground" type="StaticBody2D" parent="." unique_id=39543764]
 position = Vector2(0, 200)
+script = ExtResource("2_u82pb")
+platform_size = Vector2(2000, 20)
+metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ground" unique_id=1463464645]
-shape = SubResource("RectangleShape2D_ksxqp")
+position = Vector2(-0.5, 1)
+shape = SubResource("RectangleShape2D_u82pb")
 
 [node name="ColorRect" type="ColorRect" parent="Ground" unique_id=1591684921]
-offset_left = -150.0
+offset_left = -1000.0
 offset_top = -10.0
-offset_right = 1050.0
-offset_bottom = 30.0
+offset_right = 1000.0
+offset_bottom = 10.0
 color = Color(0.54509807, 0.3529412, 0.16862746, 1)
 
 [node name="ServerCamera" type="Camera2D" parent="." unique_id=282656258]
@@ -34,15 +41,26 @@ _spawnable_scenes = PackedStringArray("uid://cpo5vads42dj5")
 spawn_path = NodePath("../Players")
 
 [node name="Platform1" type="StaticBody2D" parent="." unique_id=569704105]
-position = Vector2(0, 60)
+position = Vector2(-572, 30)
+metadata/_edit_group_ = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Platform1" unique_id=1689142170]
+position = Vector2(505, -11)
 shape = SubResource("RectangleShape2D_sv0dw")
 one_way_collision = true
 
 [node name="ColorRect" type="ColorRect" parent="Platform1" unique_id=256614519]
-offset_left = -150.0
-offset_top = -10.0
-offset_right = 150.0
-offset_bottom = 10.0
+offset_left = 5.0
+offset_top = -22.0
+offset_right = 1005.0
+offset_bottom = -1.0
 color = Color(0.22745098, 0.49019608, 0.26666668, 1)
+
+[node name="Ladder" parent="." unique_id=6895772 instance=ExtResource("3_pls23")]
+position = Vector2(0, 100)
+
+[node name="Enemies" type="Node2D" parent="." unique_id=218236073]
+
+[node name="EnemySpawner" type="MultiplayerSpawner" parent="." unique_id=431698928]
+_spawnable_scenes = PackedStringArray("uid://hygw2d68dbcm")
+spawn_path = NodePath("../Enemies")
