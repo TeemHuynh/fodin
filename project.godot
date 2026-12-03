@@ -11,8 +11,13 @@ config_version=5
 [application]
 
 config/name="fodin"
+run/main_scene="uid://dtm8sd7wcuaic"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+
+[autoload]
+
+NetworkManager="*uid://qn60xr7ryrli"
 
 [display]
 

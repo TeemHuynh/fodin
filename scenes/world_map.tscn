@@ -1,0 +1,31 @@
+[gd_scene format=3 uid="uid://bg8btqdoobvlk"]
+
+[ext_resource type="Script" uid="uid://rhhx7bio1x6t" path="res://scripts/world_map.gd" id="1_atlfq"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ksxqp"]
+size = Vector2(1200, 40)
+
+[node name="WorldMap" type="Node2D" unique_id=526771246]
+script = ExtResource("1_atlfq")
+
+[node name="Ground" type="StaticBody2D" parent="." unique_id=39543764]
+position = Vector2(0, 200)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground" unique_id=1463464645]
+shape = SubResource("RectangleShape2D_ksxqp")
+
+[node name="ColorRect" type="ColorRect" parent="Ground" unique_id=1591684921]
+offset_left = -150.0
+offset_top = -10.0
+offset_right = 1050.0
+offset_bottom = 30.0
+color = Color(0.54509807, 0.3529412, 0.16862746, 1)
+
+[node name="ServerCamera" type="Camera2D" parent="." unique_id=282656258]
+position = Vector2(0, 50)
+
+[node name="Players" type="Node2D" parent="." unique_id=1812054313]
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=1172149208]
+_spawnable_scenes = PackedStringArray("uid://cpo5vads42dj5")
+spawn_path = NodePath("../Players")
