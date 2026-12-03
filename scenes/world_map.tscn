@@ -1,12 +1,15 @@
 [gd_scene format=3 uid="uid://bg8btqdoobvlk"]
 
-[ext_resource type="Script" uid="uid://rhhx7bio1x6t" path="res://scripts/world_map.gd" id="1_atlfq"]
+[ext_resource type="Script" uid="uid://rhhx7bio1x6t" path="res://scripts/world_map.gd" id="1_oru6e"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ksxqp"]
 size = Vector2(1200, 40)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_sv0dw"]
+size = Vector2(300, 20)
+
 [node name="WorldMap" type="Node2D" unique_id=526771246]
-script = ExtResource("1_atlfq")
+script = ExtResource("1_oru6e")
 
 [node name="Ground" type="StaticBody2D" parent="." unique_id=39543764]
 position = Vector2(0, 200)
@@ -29,3 +32,17 @@ position = Vector2(0, 50)
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=1172149208]
 _spawnable_scenes = PackedStringArray("uid://cpo5vads42dj5")
 spawn_path = NodePath("../Players")
+
+[node name="Platform1" type="StaticBody2D" parent="." unique_id=569704105]
+position = Vector2(0, 60)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform1" unique_id=1689142170]
+shape = SubResource("RectangleShape2D_sv0dw")
+one_way_collision = true
+
+[node name="ColorRect" type="ColorRect" parent="Platform1" unique_id=256614519]
+offset_left = -150.0
+offset_top = -10.0
+offset_right = 150.0
+offset_bottom = 10.0
+color = Color(0.22745098, 0.49019608, 0.26666668, 1)
