@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_wdata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_claw.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/held_claw.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_wdata")
+weapon_name = "Garnier Claw"
+weapon_category = "Claw (2H)"
+description = "MapleStory Thief claw held raised at the ready. Flings Stars/Knives (even midair!) or whacks (1% dmg) in melee."
+icon = ExtResource("2_icon")
+held_texture = ExtResource("3_held")
+wield_stance = &"2h_claw"
+attack_animation = &"attack_claw_throw"
+swing_animation = &"attack_swing"
+stab_animation = &"attack"
+attack_style = &"ranged_throw"
+has_swing_and_stab = false
+is_unarmed = false
+is_two_handed = true
+attack_cooldown_ms = 1286
+attack_speed = 1.67
+attack_box_size = Vector2(34, 24)
+attack_box_offset = Vector2(14, -12)
+stab_box_size = Vector2(40, 18)
+stab_box_offset = Vector2(14, -4)
+attack_effect_color = Color(0.86, 0.95, 1.0, 0.8)
+weapon_attack = 4
+magic_attack = 0
+min_damage = 3
+max_damage = 5
+level_damage_scale = 0.25
+crit_chance = 0.3
+swing_damage_mult = 1.0
+stab_damage_mult = 1.0
+swing_weight = 0.5
+is_ranged = true
+can_attack_in_air = true
+ammo_type = "star"
+melee_whack_damage_scale = 0.01
+projectile_speed = 640.0
+projectile_range = 370.0
+projectile_spin_speed = 1080.0

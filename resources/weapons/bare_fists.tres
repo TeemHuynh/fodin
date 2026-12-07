@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_wdata"]
+[ext_resource type="Texture2D" path="res://sprites/icon_fists.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_wdata")
+weapon_name = "Bare Fists"
+weapon_category = "Unarmed"
+description = "Unarmed fists (5% attack power). Used automatically when unarmed or attacking while prone."
+icon = ExtResource("2_icon")
+wield_stance = &"1h_blade"
+attack_animation = &"attack"
+swing_animation = &"attack_swing"
+stab_animation = &"attack"
+attack_style = &"melee_punch"
+has_swing_and_stab = false
+is_unarmed = true
+is_two_handed = false
+attack_cooldown_ms = 1286
+attack_speed = 1.4
+attack_box_size = Vector2(22, 8)
+attack_box_offset = Vector2(18, -3)
+stab_box_size = Vector2(28, 10)
+stab_box_offset = Vector2(18, -4)
+attack_effect_color = Color(1.0, 0.96, 0.82, 0.75)
+weapon_attack = 1
+magic_attack = 0
+min_damage = 1
+max_damage = 1
+level_damage_scale = 0.05
+crit_chance = 0.1
+swing_damage_mult = 1.0
+stab_damage_mult = 1.0
+swing_weight = 0.5

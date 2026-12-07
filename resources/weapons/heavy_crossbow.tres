@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_wdata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_heavy_crossbow.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/held_heavy_crossbow.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_wdata")
+weapon_name = "Heavy Crossbow"
+weapon_category = "2H Crossbow"
+description = "Full two-handed crossbow braced at the chest. Higher power & range; grounded only; fires Bolts or whacks (1% dmg)."
+icon = ExtResource("2_icon")
+held_texture = ExtResource("3_held")
+wield_stance = &"2h_crossbow"
+attack_animation = &"attack_crossbow"
+swing_animation = &"attack_swing"
+stab_animation = &"attack"
+attack_style = &"ranged_crossbow"
+has_swing_and_stab = false
+is_unarmed = false
+is_two_handed = true
+attack_cooldown_ms = 1286
+attack_speed = 0.98
+attack_box_size = Vector2(40, 28)
+attack_box_offset = Vector2(14, -14)
+stab_box_size = Vector2(46, 22)
+stab_box_offset = Vector2(14, -4)
+attack_effect_color = Color(0.92, 0.96, 1.0, 0.85)
+weapon_attack = 7
+magic_attack = 0
+min_damage = 5
+max_damage = 8
+level_damage_scale = 0.25
+crit_chance = 0.28
+swing_damage_mult = 1.0
+stab_damage_mult = 1.0
+swing_weight = 0.5
+is_ranged = true
+can_attack_in_air = false
+ammo_type = "bolt"
+melee_whack_damage_scale = 0.01
+projectile_speed = 740.0
+projectile_range = 520.0
+projectile_spin_speed = 0.0

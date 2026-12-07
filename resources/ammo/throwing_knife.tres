@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AmmoData" format=3]
+
+[ext_resource type="Script" path="res://scripts/ammo_data.gd" id="1_adata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_throwing_knife.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/proj_throwing_knife.png" id="3_proj"]
+
+[resource]
+script = ExtResource("1_adata")
+ammo_name = "Throwing Knives"
+ammo_type = "star"
+description = "Balanced steel throwing knives used as ammunition for Claws (+2 ATK)."
+icon = ExtResource("2_icon")
+projectile_texture = ExtResource("3_proj")
+bonus_damage = 2
+spin_speed = 960.0
+max_stack = 500

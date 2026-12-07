@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_wdata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_staff.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/held_staff.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_wdata")
+weapon_name = "Wizard Staff"
+weapon_category = "Staff (1H)"
+description = "Wizard staff gripped at the center & rested on the ground when idle. High Magic Attack (+16 MATK), very low physical damage."
+icon = ExtResource("2_icon")
+held_texture = ExtResource("3_held")
+wield_stance = &"1h_staff"
+attack_animation = &"attack"
+swing_animation = &"attack_2h_swing"
+stab_animation = &"attack_thrust"
+attack_style = &"melee_swing"
+has_swing_and_stab = true
+is_unarmed = false
+is_two_handed = false
+attack_cooldown_ms = 1286
+attack_speed = 1.23
+attack_box_size = Vector2(56, 36)
+attack_box_offset = Vector2(16, -18)
+stab_box_size = Vector2(60, 14)
+stab_box_offset = Vector2(16, -5)
+attack_effect_color = Color(0.42, 0.82, 1.0, 0.92)
+weapon_attack = 2
+magic_attack = 16
+min_damage = 1
+max_damage = 2
+level_damage_scale = 0.06
+crit_chance = 0.24
+swing_damage_mult = 1.15
+stab_damage_mult = 0.85
+swing_weight = 0.5

@@ -3,7 +3,11 @@ extends CharacterBody2D
 @export var move_speed: float = 90.0
 @export var max_hp: int = 30
 @export var current_hp: int = 30
-@export var facing_dir: int = 1  # 1 = right, -1 = left
+@export var facing_dir: int = 1:  # 1 = right, -1 = left
+	set(value):
+		facing_dir = value
+		if is_node_ready() and sprite:
+			sprite.flip_h = facing_dir < 0
 @export var exp_reward: int = 15
 
 @export_group("Aggro")
@@ -17,11 +21,20 @@ extends CharacterBody2D
 
 @export_group("Contact Damage")
 @export var contact_damage: int = 12
-@export var contact_range_x: float = 34.0
-@export var contact_range_y: float = 42.0
+@export var contact_range_x: float = 36.0
+@export var contact_range_y: float = 48.0
+@export_range(0.0, 1.0, 0.01) var dodge_chance: float = 0.01  # 1% base monster dodge chance
+
+var synced_anim: String = "idle":
+	set(value):
+		if synced_anim == value:
+			return
+		synced_anim = value
+		if is_node_ready():
+			_apply_animation()
 
 @onready var ledge_check: RayCast2D = $LedgeCheck
-@onready var visual: ColorRect = $ColorRect
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 
 var gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
 var _idle_timer: float = 0.0
@@ -29,11 +42,16 @@ var _patrol_timer: float = 2.0
 var _aggro_target: Node2D = null
 var _aggro_timer: float = 0.0
 var _knockback_timer: float = 0.0
+var _is_hurt_anim: bool = false
 
 
 func _ready() -> void:
 	add_to_group("enemies")
 	current_hp = max_hp
+	if sprite:
+		sprite.animation_finished.connect(_on_sprite_animation_finished)
+		sprite.flip_h = facing_dir < 0
+		_apply_animation()
 	
 	# Only the dedicated server runs ant AI and physics
 	if not multiplayer.is_server():
@@ -54,13 +72,14 @@ func _physics_process(delta: float) -> void:
 		# Keep the ant from getting knocked off platform edges (MapleStory-style)
 		if is_on_floor() and velocity.x != 0.0:
 			var slide_dir: int = 1 if velocity.x > 0.0 else -1
-			ledge_check.position.x = 20.0 * slide_dir
+			ledge_check.position.x = 26.0 * slide_dir
 			ledge_check.force_raycast_update()
 			if not ledge_check.is_colliding():
 				velocity.x = 0.0
 		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 		move_and_slide()
 		_check_player_contact()
+		_update_server_animation()
 		return
 	
 	if is_instance_valid(_aggro_target) and _aggro_timer > 0.0:
@@ -74,6 +93,7 @@ func _physics_process(delta: float) -> void:
 	
 	move_and_slide()
 	_check_player_contact()
+	_update_server_animation()
 
 
 func _process_patrol(delta: float) -> void:
@@ -132,11 +152,50 @@ func _flip_direction() -> void:
 
 
 func _update_ledge_ray() -> void:
-	ledge_check.position.x = 20.0 * facing_dir
+	ledge_check.position.x = 26.0 * facing_dir
+
+
+func _update_server_animation() -> void:
+	if _knockback_timer > 0.0 or _is_hurt_anim:
+		synced_anim = "hurt"
+	elif absf(velocity.x) > 5.0:
+		synced_anim = "chase" if is_instance_valid(_aggro_target) else "walk"
+	else:
+		synced_anim = "idle"
+
+
+func _apply_animation() -> void:
+	if not sprite or not sprite.sprite_frames:
+		return
+	var anim_name := StringName(synced_anim)
+	if not sprite.sprite_frames.has_animation(anim_name):
+		return
+	if sprite.animation != anim_name:
+		sprite.play(anim_name)
+	elif not sprite.is_playing() and sprite.sprite_frames.get_animation_loop(anim_name):
+		sprite.play(anim_name)
+
+
+func _on_sprite_animation_finished() -> void:
+	if sprite and sprite.animation == &"hurt":
+		_is_hurt_anim = false
+		if multiplayer.is_server():
+			_update_server_animation()
+		else:
+			_apply_animation()
 
 
 func take_damage(amount: int, is_crit: bool = false, attacker: Node = null) -> void:
 	if not multiplayer.is_server():
+		return
+
+	# Monster 1% Dodge check (0 damage, no knockback, floating MISS!)
+	if randf() < dodge_chance:
+		_show_dodge_effect.rpc()
+		if is_instance_valid(attacker) and attacker is Node2D:
+			_aggro_target = attacker
+			_aggro_timer = aggro_duration
+			_idle_timer = 0.0
 		return
 	
 	current_hp = maxi(0, current_hp - amount)
@@ -161,14 +220,37 @@ func take_damage(amount: int, is_crit: bool = false, attacker: Node = null) -> v
 
 
 @rpc("authority", "call_local", "reliable")
+func _show_dodge_effect() -> void:
+	var label := Label.new()
+	label.text = "MISS!"
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_color_override("font_color", Color(0.85, 0.94, 1.0))
+	label.z_index = 100
+
+	get_tree().current_scene.add_child(label)
+	label.global_position = global_position + Vector2(-20.0, -36.0)
+
+	var tween := label.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "global_position:y", label.global_position.y - 36.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, 0.25).set_delay(0.3)
+	tween.chain().tween_callback(label.queue_free)
+
+
+@rpc("authority", "call_local", "reliable")
 func _show_damage_effect(amount: int, is_crit: bool) -> void:
 	_spawn_damage_number(amount, is_crit)
 	
-	if visual:
-		var orig_color: Color = Color("#7a1f1f")
-		visual.color = Color.WHITE
+	if sprite:
+		_is_hurt_anim = true
+		if sprite.sprite_frames and sprite.sprite_frames.has_animation(&"hurt"):
+			sprite.stop()
+			sprite.play(&"hurt")
+		sprite.modulate = Color(2.4, 2.4, 2.4, 1.0)
 		var tween := create_tween()
-		tween.tween_property(visual, "color", orig_color, 0.12)
+		tween.tween_property(sprite, "modulate", Color.WHITE, 0.14)
 
 
 func _spawn_damage_number(amount: int, is_crit: bool) -> void:

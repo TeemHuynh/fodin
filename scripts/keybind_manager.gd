@@ -9,6 +9,9 @@ const DEFAULT_BINDS: Dictionary = {
 	"move_down": KEY_DOWN,
 	"jump": KEY_ALT,
 	"attack": KEY_CTRL,
+	"toggle_equipment": KEY_E,
+	"toggle_inventory": KEY_I,
+	"toggle_stats": KEY_S,
 }
 
 const ACTION_LABELS: Dictionary = {
@@ -18,6 +21,9 @@ const ACTION_LABELS: Dictionary = {
 	"move_down": "Climb Down / Drop",
 	"jump": "Jump",
 	"attack": "Basic Attack",
+	"toggle_equipment": "Equipment Window",
+	"toggle_inventory": "Inventory Window",
+	"toggle_stats": "Stats Window",
 }
 
 

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_wdata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_spear_1h.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/held_spear_1h.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_wdata")
+weapon_name = "Short Spear"
+weapon_category = "1H Spear"
+description = "Agile one-handed spear with standard 1H reach. Pairs with a Shield! Strong stabs (1.2x) vs swings (0.85x)."
+icon = ExtResource("2_icon")
+held_texture = ExtResource("3_held")
+wield_stance = &"1h_blade"
+attack_animation = &"attack"
+swing_animation = &"attack_swing"
+stab_animation = &"attack_thrust"
+attack_style = &"melee_thrust"
+has_swing_and_stab = true
+is_unarmed = false
+is_two_handed = false
+attack_cooldown_ms = 1286
+attack_speed = 1.43
+attack_box_size = Vector2(44, 30)
+attack_box_offset = Vector2(16, -15)
+stab_box_size = Vector2(50, 14)
+stab_box_offset = Vector2(16, -5)
+attack_effect_color = Color(0.94, 0.96, 1.0, 0.9)
+weapon_attack = 5
+magic_attack = 0
+min_damage = 4
+max_damage = 5
+level_damage_scale = 0.25
+crit_chance = 0.22
+swing_damage_mult = 0.85
+stab_damage_mult = 1.2
+swing_weight = 0.45

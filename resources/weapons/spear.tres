@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1_wdata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_spear.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/held_spear.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_wdata")
+weapon_name = "Two-Handed Spear"
+weapon_category = "2H Spear"
+description = "Long two-handed spear slung across the back. Deadly piercing stabs (1.25x) vs wide swings (0.8x)."
+icon = ExtResource("2_icon")
+held_texture = ExtResource("3_held")
+wield_stance = &"2h_heavy"
+attack_animation = &"attack"
+swing_animation = &"attack_2h_swing"
+stab_animation = &"attack_thrust"
+attack_style = &"melee_thrust"
+has_swing_and_stab = true
+is_unarmed = false
+is_two_handed = true
+attack_cooldown_ms = 1286
+attack_speed = 1.03
+attack_box_size = Vector2(64, 36)
+attack_box_offset = Vector2(16, -18)
+stab_box_size = Vector2(78, 16)
+stab_box_offset = Vector2(16, -6)
+attack_effect_color = Color(0.94, 0.96, 1.0, 0.92)
+weapon_attack = 7
+magic_attack = 0
+min_damage = 5
+max_damage = 8
+level_damage_scale = 0.25
+crit_chance = 0.22
+swing_damage_mult = 0.8
+stab_damage_mult = 1.25
+swing_weight = 0.5

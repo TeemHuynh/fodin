@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShieldData" format=3]
+
+[ext_resource type="Script" path="res://scripts/shield_data.gd" id="1_sdata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_shield.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/held_shield.png" id="3_held"]
+
+[resource]
+script = ExtResource("1_sdata")
+shield_name = "Wooden Shield"
+description = "Classic round wooden buckler. Reduces contact damage taken by 5 when paired with a 1-handed weapon."
+icon = ExtResource("2_icon")
+held_texture = ExtResource("3_held")
+defense = 5

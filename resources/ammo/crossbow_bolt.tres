@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AmmoData" format=3]
+
+[ext_resource type="Script" path="res://scripts/ammo_data.gd" id="1_adata"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/icon_bolt.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/weapons/proj_bolt.png" id="3_proj"]
+
+[resource]
+script = ExtResource("1_adata")
+ammo_name = "Arrows for Crossbow"
+ammo_type = "bolt"
+description = "Steel-tipped bolts used by Crossbows (+1 ATK)."
+icon = ExtResource("2_icon")
+projectile_texture = ExtResource("3_proj")
+bonus_damage = 1
+spin_speed = 0.0
+max_stack = 500
