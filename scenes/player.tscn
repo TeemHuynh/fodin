@@ -5,8 +5,9 @@
 [ext_resource type="Script" uid="uid://dwv8bcwjdlgix" path="res://scripts/player_hud.gd" id="3_qhqgy"]
 [ext_resource type="Resource" path="res://resources/weapons/bare_fists.tres" id="4_fists"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_ksxqp"]
-size = Vector2(30, 80)
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ksxqp"]
+radius = 15.0
+height = 80.0
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_r0c0"]
 atlas = ExtResource("2_sheet")
@@ -432,6 +433,38 @@ region = Rect2(288, 624, 48, 48)
 atlas = ExtResource("2_sheet")
 region = Rect2(336, 624, 48, 48)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(48, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(96, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(144, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c4"]
+atlas = ExtResource("2_sheet")
+region = Rect2(192, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c5"]
+atlas = ExtResource("2_sheet")
+region = Rect2(240, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c6"]
+atlas = ExtResource("2_sheet")
+region = Rect2(288, 672, 48, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r14c7"]
+atlas = ExtResource("2_sheet")
+region = Rect2(336, 672, 48, 48)
+
 [sub_resource type="SpriteFrames" id="SpriteFrames_v25n2"]
 animations = [{
 "frames": [{
@@ -464,28 +497,28 @@ animations = [{
 "speed": 12.6
 }, {
 "frames": [{
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r9c0")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r9c1")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r9c2")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r9c3")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r9c4")
 }, {
-"duration": 1.0,
+"duration": 0.85,
 "texture": SubResource("AtlasTexture_r9c5")
 }, {
-"duration": 1.0,
+"duration": 0.75,
 "texture": SubResource("AtlasTexture_r9c6")
 }, {
-"duration": 1.0,
+"duration": 0.7,
 "texture": SubResource("AtlasTexture_r9c7")
 }],
 "loop": false,
@@ -493,28 +526,28 @@ animations = [{
 "speed": 12.6
 }, {
 "frames": [{
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r10c0")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r10c1")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r10c2")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r10c3")
 }, {
-"duration": 1.0,
+"duration": 0.3,
 "texture": SubResource("AtlasTexture_r10c4")
 }, {
-"duration": 1.0,
+"duration": 0.85,
 "texture": SubResource("AtlasTexture_r10c5")
 }, {
-"duration": 1.0,
+"duration": 0.75,
 "texture": SubResource("AtlasTexture_r10c6")
 }, {
-"duration": 1.0,
+"duration": 0.7,
 "texture": SubResource("AtlasTexture_r10c7")
 }],
 "loop": false,
@@ -697,6 +730,35 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r14c7")
+}],
+"loop": true,
+"name": &"climb_rope",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
 "texture": SubResource("AtlasTexture_r2c4")
 }, {
 "duration": 1.0,
@@ -853,7 +915,7 @@ script = ExtResource("1_g2els")
 equipped_weapon = ExtResource("4_fists")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1147776364]
-shape = SubResource("RectangleShape2D_ksxqp")
+shape = SubResource("CapsuleShape2D_ksxqp")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1034413575]
 texture_filter = 1

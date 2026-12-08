@@ -1,0 +1,141 @@
+[gd_scene format=3 uid="uid://d4antegg0001a"]
+
+[ext_resource type="Script" path="res://scripts/ant_egg.gd" id="1_egg_script"]
+[ext_resource type="Texture2D" path="res://sprites/ant_egg_sheet.png" id="2_egg_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_egg"]
+size = Vector2(36, 44)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e0c0"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(0, 0, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e0c1"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(36, 0, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e0c2"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(72, 0, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e0c3"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(108, 0, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e1c0"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(0, 36, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e1c1"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(36, 36, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e1c2"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(72, 36, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e1c3"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(108, 36, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e2c0"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(0, 72, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e2c1"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(36, 72, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e2c2"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(72, 72, 36, 36)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e2c3"]
+atlas = ExtResource("2_egg_sheet")
+region = Rect2(108, 72, 36, 36)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_egg"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e2c0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e2c1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e2c2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e2c3")
+}],
+"loop": true,
+"name": &"hatching",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e1c0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e1c1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e1c2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e1c3")
+}],
+"loop": false,
+"name": &"hurt",
+"speed": 14.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e0c0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e0c1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e0c2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e0c3")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 3.5
+}]
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_egg"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:current_hp")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath(".:synced_anim")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
+[node name="ant_egg" type="CharacterBody2D" unique_id=849045011]
+collision_layer = 4
+script = ExtResource("1_egg_script")
+max_hp = 35
+defense = 4
+exp_reward = 20
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2018879402]
+shape = SubResource("RectangleShape2D_egg")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=718363626]
+texture_filter = 1
+position = Vector2(0, -6)
+scale = Vector2(1.75, 1.75)
+sprite_frames = SubResource("SpriteFrames_egg")
+animation = &"idle"
+autoplay = "idle"
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=863185150]
+replication_config = SubResource("SceneReplicationConfig_egg")

@@ -4,6 +4,11 @@ signal stats_changed
 signal weapon_changed(weapon: WeaponData)
 signal shield_changed(shield: ShieldData)
 signal inventory_changed
+signal quests_changed
+signal npc_dialogue_requested(npc_id: String)
+signal shop_requested(npc_id: String)
+signal buyback_changed
+signal zone_changed(zone_name: String)
 
 const PROJECTILE_SCRIPT = preload("res://scripts/projectile.gd")
 const FX_SWING_ARC = preload("res://sprites/effects/fx_swing_arc.png")
@@ -14,7 +19,19 @@ const PROJ_BOLT_TEX = preload("res://sprites/weapons/proj_bolt.png")
 
 const BASE_ATTACK_COOLDOWN_MS: float = 643.0  # Matches 8-frame attack animation at 12.6 FPS
 const BARE_FISTS_PATH: String = "res://resources/weapons/bare_fists.tres"
-const INVENTORY_SIZE: int = 28
+const INV_TAB_SIZE: int = 24
+const INV_TAB_EQUIP: int = 0   # Slots  0..23: Weapons & Shields
+const INV_TAB_USE: int = 1     # Slots 24..47: Potions & Ammo
+const INV_TAB_ETC: int = 2     # Slots 48..71: Monster Loot & Misc
+const INVENTORY_SIZE: int = 72
+const FIRST_AID_MAX_LEVEL: int = 10
+const FIRST_AID_MP_PER_CAST: int = 10
+# HP healed per 1 MP spent: Lv.1 = 1:1 -> Lv.10 = 10:1 (1 HP/MP per skill level!)
+const FIRST_AID_HP_PER_MP: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+const MANA_CONVERT_MAX_LEVEL: int = 10
+const MANA_CONVERT_HP_COST: int = 15
+# MP gained per 15 HP spent: Lv.1 = 5 MP -> Lv.10 = 50 MP (15 HP -> 50 MP at max level!)
+const MANA_CONVERT_MP_GAIN: Array[int] = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]
 
 const STARTER_ITEM_LOADOUT: Array = [
 	["res://resources/weapons/starter_dagger.tres", 1],
@@ -34,10 +51,10 @@ const STARTER_ITEM_LOADOUT: Array = [
 	["res://resources/weapons/crossbow.tres", 1],
 	["res://resources/weapons/heavy_crossbow.tres", 1],
 	["res://resources/weapons/claw.tres", 1],
-	["res://resources/ammo/arrow.tres", 200],
-	["res://resources/ammo/crossbow_bolt.tres", 200],
-	["res://resources/ammo/throwing_star.tres", 200],
-	["res://resources/ammo/throwing_knife.tres", 200],
+	["res://resources/ammo/arrow.tres", 2000],
+	["res://resources/ammo/crossbow_bolt.tres", 2000],
+	["res://resources/ammo/throwing_star.tres", 500],
+	["res://resources/ammo/throwing_knife.tres", 500],
 ]
 
 # Exact near-hand anchor per animation frame (x, y relative to 48x48 sprite center, rotation_deg facing right)
@@ -120,6 +137,13 @@ const HAND_ANCHORS: Dictionary = {
 		Vector3( 8.5,  -2.5, -52.0), Vector3(9.2, -5.5, -62.0),
 		Vector3( 9.8,  -7.5, -72.0), Vector3(10.3, -8.5, -78.0),
 	],
+	# Rope climbing near-hand anchors (hand-over-hand along rope at x=+0.5..1.0 relative to center!)
+	&"climb_rope": [
+		Vector3(1.0, -7.0, -45.0), Vector3(1.0, -5.0, -35.0),
+		Vector3(1.0, -2.0, -20.0), Vector3(1.0,  1.5,  -8.0),
+		Vector3(1.0,  2.5,  -4.0), Vector3(1.0, -1.0, -18.0),
+		Vector3(1.0, -4.5, -34.0), Vector3(1.0, -6.5, -42.0),
+	],
 	# Prone & Prone Attack near-fist anchors (used so Claw stays on the hand while prone/jabbing!)
 	&"prone": [
 		Vector3(8.0, 20.0, 0.0), Vector3(8.0, 20.0, 0.0),
@@ -145,10 +169,10 @@ const SHIELD_ANCHOR_BACK := Vector2(-5.5, 4.5)
 const SHIELD_ANCHOR_GUARD := Vector2(6.5, 6.0)
 
 @export_group("MapleStory Physics")
-@export var move_speed: float = 200.0
+@export var move_speed: float = 170.0
 @export var ground_accel: float = 2000.0
 @export var ground_friction: float = 1950.0
-@export var jump_velocity: float = -580.0
+@export var jump_velocity: float = -485.0
 @export var rise_gravity: float = 1950.0
 @export var fall_gravity: float = 2350.0
 @export var max_fall_speed: float = 670.0
@@ -188,14 +212,22 @@ const SHIELD_ANCHOR_GUARD := Vector2(6.5, 6.0)
 @export var knockback_lock_time: float = 0.22
 @export_range(0.0, 1.0, 0.01) var dodge_chance: float = 0.01  # 1% base dodge chance
 
-# Server-authoritative stats & allocatable attributes
+# Server-authoritative stats, Novice job, MP, skills, Blits currency & allocatable attributes
 const BASE_ATTRIBUTE_VALUE: int = 4
+var job_name: String = "Novice"
 var level: int = 1
 var max_hp: int = 100
 var current_hp: int = 100
+var max_mp: int = 50
+var current_mp: int = 50
 var current_exp: int = 0
 var exp_to_next: int = 45
 var stat_points: int = 5
+var skill_points: int = 0
+var first_aid_level: int = 1
+var mana_convert_level: int = 1
+var blits: int = 0
+var shop_buyback_entries: Array = []  # Session-only Buy-Back stack (wiped whenever shop closes!)
 var stat_str: int = BASE_ATTRIBUTE_VALUE
 var stat_dex: int = BASE_ATTRIBUTE_VALUE
 var stat_int: int = BASE_ATTRIBUTE_VALUE
@@ -205,6 +237,10 @@ var stat_vit: int = BASE_ATTRIBUTE_VALUE
 var _level_min_damage_bonus: int = 0
 var _level_max_damage_bonus: int = 0
 var _default_weapon: WeaponData = null
+var _mp_regen_accum: float = 0.0
+var _last_first_aid_ms: int = 0
+var _last_mana_convert_ms: int = 0
+var _last_pickup_ms: int = 0
 
 # Inventory: Array of null OR { "item": Resource, "count": int }
 var inventory: Array = []
@@ -234,6 +270,8 @@ var synced_anim_paused: bool = false:
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 
 var _overlapping_ladders: Array[Area2D] = []
+var _overlapping_npcs: Array[Area2D] = []
+var _overlapping_portals: Array[Area2D] = []
 var _current_ladder: Area2D = null
 var _is_climbing: bool = false
 var _is_prone: bool = false
@@ -244,12 +282,31 @@ var _was_on_floor: bool = true
 var _last_attack_ms: int = 0
 var _last_damaged_ms: int = 0
 var _last_ammo_warn_ms: int = 0
+var _last_portal_ms: int = 0
 var _shield_guard_until_ms: int = 0
 var _ranged_shot_token: int = 0
 var _knockback_timer: float = 0.0
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _ladder_regrab_timer: float = 0.0
+
+# Zone & Tutorial Quest State (server-authoritative rewards!)
+var current_zone_name: String = "SunshoreBeach"
+var active_quests: Array = []
+var completed_quests: Array = []
+var quest_progress: Dictionary = {
+	"climbed": 0,
+	"healed_hp": 0,
+	"equipped_weapon": 0,
+	"allocated_stat": 0,
+	"snails_killed": 0,
+	"shellfish_killed": 0,
+	"hermit_crabs_killed": 0,
+	"crabs_killed": 0,
+	"ants_killed": 0,
+	"eggs_killed": 0,
+	"entered_payon": 0,
+}
 
 
 func _enter_tree() -> void:
@@ -259,6 +316,11 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	add_to_group("players")
+	# Smooth slope traversal (glides over slope-to-flat seams and stays snapped downhill!)
+	floor_snap_length = 16.0
+	floor_constant_speed = true
+	floor_stop_on_slope = true
+	floor_max_angle = deg_to_rad(50.0)
 	_init_starter_inventory()
 	_on_weapon_updated()
 	_on_shield_updated()
@@ -269,14 +331,25 @@ func _ready() -> void:
 	if is_multiplayer_authority():
 		camera.make_current()
 		_set_animation(&"idle", false)
+		call_deferred("_apply_zone_visuals_and_camera")
 	else:
 		set_physics_process(false)
 		_apply_synced_animation()
 	_update_held_gear()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_held_gear()
+	# Gentle server-authoritative natural MP regeneration (+2 MP every 2.5s)
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		if current_mp < max_mp and current_hp > 0:
+			_mp_regen_accum += delta
+			if _mp_regen_accum >= 2.5:
+				_mp_regen_accum = 0.0
+				current_mp = mini(max_mp, current_mp + 2)
+				_sync_vitals_and_economy()
+		else:
+			_mp_regen_accum = 0.0
 
 
 func set_ladder_overlap(ladder: Area2D, is_entering: bool) -> void:
@@ -290,6 +363,67 @@ func set_ladder_overlap(ladder: Area2D, is_entering: bool) -> void:
 		_overlapping_ladders.erase(ladder)
 		if ladder == _current_ladder:
 			_stop_climbing()
+
+
+func set_npc_overlap(npc: Area2D, is_entering: bool) -> void:
+	if not is_multiplayer_authority():
+		return
+	if is_entering:
+		if not _overlapping_npcs.has(npc):
+			_overlapping_npcs.append(npc)
+	else:
+		_overlapping_npcs.erase(npc)
+
+
+func set_portal_overlap(portal: Area2D, is_entering: bool) -> void:
+	if not is_multiplayer_authority():
+		return
+	if is_entering:
+		if not _overlapping_portals.has(portal):
+			_overlapping_portals.append(portal)
+	else:
+		_overlapping_portals.erase(portal)
+
+
+func open_npc_dialogue(npc_id: String, is_vendor_npc: bool = false) -> void:
+	if not is_multiplayer_authority():
+		return
+	if is_vendor_npc or npc_id == "mira":
+		shop_requested.emit(npc_id)
+		return
+	npc_dialogue_requested.emit(npc_id)
+
+
+func _find_nearest_npc() -> Area2D:
+	if not _overlapping_npcs.is_empty():
+		var cand: Area2D = _overlapping_npcs.back()
+		if is_instance_valid(cand):
+			return cand
+	var best: Area2D = null
+	var best_dx: float = 68.0
+	for n in get_tree().get_nodes_in_group("tutorial_npcs"):
+		if n is Area2D and is_instance_valid(n):
+			var diff: Vector2 = global_position - n.global_position
+			if absf(diff.x) <= best_dx and diff.y >= -92.0 and diff.y <= 36.0:
+				best_dx = absf(diff.x)
+				best = n
+	return best
+
+
+func _find_nearest_portal() -> Area2D:
+	if not _overlapping_portals.is_empty():
+		var cand: Area2D = _overlapping_portals.back()
+		if is_instance_valid(cand):
+			return cand
+	var best: Area2D = null
+	var best_dx: float = 62.0
+	for pt in get_tree().get_nodes_in_group("map_portals"):
+		if pt is Area2D and is_instance_valid(pt):
+			var diff: Vector2 = global_position - pt.global_position
+			if absf(diff.x) <= best_dx and diff.y >= -104.0 and diff.y <= 36.0:
+				best_dx = absf(diff.x)
+				best = pt
+	return best
 
 
 func _physics_process(delta: float) -> void:
@@ -314,6 +448,19 @@ func _physics_process(delta: float) -> void:
 		_process_climbing()
 	else:
 		_process_normal_movement(delta)
+
+	# Pick up nearby ground loot with 'Z' (rebindable 'pickup' action)
+	if Input.is_action_pressed("pickup"):
+		var now_z: int = Time.get_ticks_msec()
+		if now_z - _last_pickup_ms >= 180:
+			_last_pickup_ms = now_z
+			try_pickup_loot()
+
+	# Cast Novice skill First Aid with '1' and Mana Convert with '2'
+	if Input.is_action_just_pressed("skill_first_aid"):
+		cast_first_aid()
+	if Input.is_action_just_pressed("skill_mana_convert"):
+		cast_mana_convert()
 
 	if not _is_climbing and not _is_attacking and Input.is_action_pressed("attack"):
 		var now: int = Time.get_ticks_msec()
@@ -389,15 +536,45 @@ func _process_normal_movement(delta: float) -> void:
 			velocity.x = 0.0
 		return
 
-	# 3. Grab a ladder if overlapping, off cooldown, and pressing Up or Down
+	# 2c. Press Up to enter a glowing Map Portal or talk to a nearby Tutorial NPC!
+	if Input.is_action_just_pressed("move_up"):
+		var target_portal: Area2D = _find_nearest_portal()
+		if target_portal != null:
+			var now_p: int = Time.get_ticks_msec()
+			if now_p - _last_portal_ms >= 650:
+				_last_portal_ms = now_p
+				var tz: String = str(target_portal.get("target_zone_name"))
+				var tpos: Vector2 = target_portal.get("target_spawn_pos")
+				travel_to_zone(tz, tpos)
+				return
+		var target_npc: Area2D = _find_nearest_npc()
+		if target_npc != null:
+			var nid: String = str(target_npc.get("npc_id"))
+			var is_v: bool = bool(target_npc.get("is_vendor")) or nid == "mira"
+			if nid != "":
+				open_npc_dialogue(nid, is_v)
+				return
+
+	# 3. Grab a hanging rope or ladder if overlapping, off cooldown, and pressing Up or Down cleanly
 	if _ladder_regrab_timer <= 0.0 and not _overlapping_ladders.is_empty():
 		var vertical_input: float = Input.get_axis("move_up", "move_down")
 		if vertical_input != 0.0:
-			if vertical_input > 0.0 and is_on_floor():
-				position.y += 2.0
-			_is_prone = false
-			_start_climbing(_overlapping_ladders.back())
-			return
+			var target_climb: Area2D = _overlapping_ladders.back()
+			var bounds: Vector2 = _get_climb_bounds(target_climb)
+			var feet_y: float = global_position.y + _get_player_half_height()
+			var can_grab: bool = false
+			if vertical_input > 0.0:
+				# Only grab downward when the rope/ladder actually extends below our feet (never on the bottom floor!)
+				can_grab = bounds.y > feet_y + 12.0
+			else:
+				# Grab upward when the rope/ladder rises above our center and is within reach (hop up to grab hanging ropes!)
+				can_grab = (bounds.x < global_position.y - 6.0) and ((not is_on_floor()) or (bounds.y >= global_position.y - 12.0))
+			if can_grab:
+				if vertical_input > 0.0 and is_on_floor():
+					position.y += 2.0
+				_is_prone = false
+				_start_climbing(target_climb)
+				return
 
 	# 4. MapleStory Prone: holding Down while grounded (and not climbing a ladder)
 	var holding_down: bool = Input.is_action_pressed("move_down")
@@ -460,8 +637,28 @@ func _process_climbing() -> void:
 		sprite.flip_h = horizontal_input < 0.0
 		return
 
-	if is_on_floor() and vertical_input > 0.0:
+	if _current_ladder != null:
+		var bounds: Vector2 = _get_climb_bounds(_current_ladder)
+		if vertical_input > 0.0 and (is_on_floor() or global_position.y >= bounds.y):
+			_stop_climbing()
+			_ladder_regrab_timer = 0.18
+			return
+		if vertical_input < 0.0 and (global_position.y + _get_player_half_height()) <= bounds.x + 6.0:
+			_stop_climbing()
+			_ladder_regrab_timer = 0.16
+			return
+	elif is_on_floor() and vertical_input > 0.0:
 		_stop_climbing()
+
+
+func _get_climb_bounds(climb: Area2D) -> Vector2:
+	if climb.has_method("get_climb_top_y") and climb.has_method("get_climb_bottom_y"):
+		return Vector2(climb.get_climb_top_y(), climb.get_climb_bottom_y())
+	var col := climb.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if col and col.shape is RectangleShape2D:
+		var half_h: float = (col.shape as RectangleShape2D).size.y * col.global_scale.y * 0.5
+		return Vector2(col.global_position.y - half_h, col.global_position.y + half_h)
+	return Vector2(climb.global_position.y - 80.0, climb.global_position.y + 80.0)
 
 
 func _start_climbing(ladder: Area2D) -> void:
@@ -475,6 +672,7 @@ func _start_climbing(ladder: Area2D) -> void:
 	_jump_buffer_timer = 0.0
 	velocity = Vector2.ZERO
 	global_position.x = ladder.global_position.x
+	report_tutorial_progress("climbed")
 
 
 func _stop_climbing() -> void:
@@ -570,7 +768,7 @@ func _update_held_weapon() -> void:
 		body_bob = [-1.0, 0.0][clampi(sprite.frame, 0, 1)]
 	elif anim == &"land":
 		body_bob = [2.0, 1.0][clampi(sprite.frame, 0, 1)]
-	elif anim == &"climb":
+	elif anim == &"climb" or anim == &"climb_rope":
 		body_bob = [0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0][clampi(sprite.frame, 0, 7)]
 	elif anim == &"prone":
 		body_bob = [0.0, 0.0, -1.0, 0.0][clampi(sprite.frame, 0, 3)]
@@ -586,6 +784,17 @@ func _update_held_weapon() -> void:
 			pos = Vector2(0.0, 3.0 + body_bob)
 			rot_deg = 0.0 if weapon.wield_stance == &"2h_bow" else 50.0
 			z_ord = 2
+	elif anim == &"climb_rope":
+		if is_claw:
+			# Claw stays mounted directly on the rope-climbing hand!
+			pos = Vector2(a.x, a.y)
+			rot_deg = a.z
+			z_ord = 1
+		else:
+			# Side-hugging rope climb: weapons strap cleanly on the character's back (x=-10, on top of back shield z=-2)!
+			pos = Vector2(-10.0, 4.0 + body_bob)
+			rot_deg = 0.0 if weapon.wield_stance == &"2h_bow" else 50.0
+			z_ord = -1
 	elif anim == &"prone" or anim == &"prone_attack":
 		if is_claw:
 			# Claw ALWAYS stays mounted on the player's hand while prone & prone-attacking!
@@ -673,22 +882,22 @@ func _update_held_weapon() -> void:
 				rot_deg = 50.0 + walk_sway
 				z_ord = -1
 			&"2h_bow":
-				# Real-life proficient archer low-ready carry: gripped by riser in front hand, canted naturally forward-down!
-				var bow_sway: float = (a.z - 22.0) * 0.16 if anim == &"walk" else 0.0
-				pos = Vector2(3.5, 10.5 + body_bob)
-				rot_deg = 38.0 + bow_sway
-				z_ord = 1
+				# Bow straps cleanly across the player's back when not attacking!
+				var bow_sway: float = (a.z - 22.0) * 0.14 if anim == &"walk" else 0.0
+				pos = Vector2(-3.5, 3.0 + body_bob)
+				rot_deg = -18.0 + bow_sway
+				z_ord = -1
 			&"1h_crossbow":
 				# Compact 1-Handed Light Crossbow held at the near hand (leaves off-hand free for Shield!)
 				pos = Vector2(a.x + 2.5, a.y - 1.5)
 				rot_deg = 6.0 + (a.z - 22.0) * 0.25
 				z_ord = 1
 			&"2h_crossbow":
-				# Real-life proficient low-ready crossbow carry: rear hand on stock/grip, front hand on forestock, prod angled safely down-forward!
-				var xb_sway: float = (a.z - 22.0) * 0.15 if anim == &"walk" else 0.0
-				pos = Vector2(0.5, 8.5 + body_bob)
-				rot_deg = 26.0 + xb_sway
-				z_ord = 1
+				# 2-Handed Heavy Crossbow straps diagonally across the player's back when not attacking!
+				var xb_sway: float = (a.z - 22.0) * 0.14 if anim == &"walk" else 0.0
+				pos = Vector2(-3.5, 3.5 + body_bob)
+				rot_deg = 48.0 + xb_sway
+				z_ord = -1
 			&"2h_claw":
 				# Claw is ALWAYS strapped directly onto the player's near hand!
 				pos = Vector2(a.x + 1.2, a.y)
@@ -729,7 +938,7 @@ func _update_held_shield() -> void:
 		bob_y = [-1.0, 0.0][clampi(sprite.frame, 0, 1)]
 	elif anim == &"land":
 		bob_y = [2.0, 1.0][clampi(sprite.frame, 0, 1)]
-	elif anim == &"climb":
+	elif anim == &"climb" or anim == &"climb_rope":
 		bob_y = [0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0][clampi(sprite.frame, 0, 7)]
 	elif anim == &"prone":
 		bob_y = [0.0, 0.0, -1.0, 0.0][clampi(sprite.frame, 0, 3)]
@@ -741,6 +950,11 @@ func _update_held_shield() -> void:
 		pos = Vector2(0.0, 4.0 + bob_y)
 		rot_deg = 0.0
 		held_shield.z_index = 1
+	elif anim == &"climb_rope":
+		# Strapped onto the side-hugging rope climber's back (underneath weapon at z=-1!)
+		pos = Vector2(-12.0, 5.0 + bob_y)
+		rot_deg = 0.0
+		held_shield.z_index = -2
 	elif anim == &"prone" or anim == &"prone_attack":
 		# Resting flat along the character's horizontal back (underneath weapon at z=2!)
 		pos = Vector2(-6.5, 16.5 + bob_y)
@@ -828,7 +1042,8 @@ func _update_animation() -> void:
 		_is_prone_attacking = false
 		_is_landing = false
 		_was_on_floor = false
-		_set_animation(&"climb", absf(velocity.y) <= 1.0)
+		var on_rope: bool = _current_ladder != null and bool(_current_ladder.get("is_rope"))
+		_set_animation(&"climb_rope" if on_rope else &"climb", absf(velocity.y) <= 1.0)
 		return
 
 	if _is_attacking:
@@ -841,14 +1056,19 @@ func _update_animation() -> void:
 			return
 
 	if not on_floor:
-		_is_prone = false
-		_is_landing = false
-		_was_on_floor = false
 		if velocity.y < 0.0:
+			_is_prone = false
+			_is_landing = false
+			_was_on_floor = false
 			_set_animation(&"jump", false)
-		else:
+			return
+		# Ignore tiny 1-2 frame crest detachments when walking onto a downhill slope
+		if _coyote_timer <= 0.02 or velocity.y > 140.0:
+			_is_prone = false
+			_is_landing = false
+			_was_on_floor = false
 			_set_animation(&"fall", false)
-		return
+			return
 
 	if _is_prone:
 		_is_landing = false
@@ -934,20 +1154,31 @@ func _on_sprite_animation_finished() -> void:
 
 # --- INVENTORY, AMMO, SHIELD & WEAPON SYSTEM ---
 
+static func get_item_tab(res: Resource) -> int:
+	if res is WeaponData or res is ShieldData:
+		return INV_TAB_EQUIP
+	if res is AmmoData:
+		return INV_TAB_USE
+	if res is ItemData and (res as ItemData).category == "consumable":
+		return INV_TAB_USE
+	return INV_TAB_ETC
+
+
 func _init_starter_inventory() -> void:
 	inventory.clear()
 	inventory.resize(INVENTORY_SIZE)
-	var slot_i: int = 0
 	for entry in STARTER_ITEM_LOADOUT:
-		if slot_i >= INVENTORY_SIZE:
-			break
 		var path: String = entry[0]
 		var cnt: int = entry[1]
 		if ResourceLoader.exists(path):
 			var res := load(path)
 			if res is Resource:
-				inventory[slot_i] = {"item": res, "count": cnt}
-				slot_i += 1
+				if res is AmmoData:
+					cnt = mini(cnt, (res as AmmoData).max_stack)
+				var tab: int = get_item_tab(res)
+				var slot_i: int = _find_empty_slot_for_tab(tab)
+				if slot_i != -1:
+					inventory[slot_i] = {"item": res, "count": cnt}
 	inventory_changed.emit()
 
 
@@ -961,8 +1192,9 @@ func _get_bare_fists() -> WeaponData:
 			_default_weapon = WeaponData.new()
 			_default_weapon.weapon_name = "Bare Fists"
 			_default_weapon.is_unarmed = true
-			_default_weapon.attack_cooldown_ms = 1286
-			_default_weapon.attack_speed = 1.4
+			_default_weapon.attack_cooldown_ms = 720
+			_default_weapon.attack_speed = 1.0
+			_default_weapon.attack_speed_label = "Fast (5)"
 			_default_weapon.attack_box_size = Vector2(22.0, 8.0)
 			_default_weapon.attack_box_offset = Vector2(18.0, -3.0)
 			_default_weapon.min_damage = 1
@@ -1002,17 +1234,17 @@ func get_stat_damage_bonus(weapon: WeaponData) -> int:
 	if weapon == null or weapon.is_unarmed or weapon.magic_attack > 0:
 		return 0
 	if weapon.ammo_type in ["arrow", "bolt"]:
-		return int(floor(float(maxi(0, stat_dex - BASE_ATTRIBUTE_VALUE)) * 0.5))
+		return int(floor(float(maxi(0, stat_dex - BASE_ATTRIBUTE_VALUE)) * 0.3))
 	if weapon.wield_stance == &"2h_claw" or weapon.swing_animation == &"attack_dagger":
-		return int(floor(float(maxi(0, stat_luk - BASE_ATTRIBUTE_VALUE)) * 0.5))
-	return int(floor(float(maxi(0, stat_str - BASE_ATTRIBUTE_VALUE)) * 0.5))
+		return int(floor(float(maxi(0, stat_luk - BASE_ATTRIBUTE_VALUE)) * 0.3))
+	return int(floor(float(maxi(0, stat_str - BASE_ATTRIBUTE_VALUE)) * 0.3))
 
 
 func get_total_magic_attack() -> int:
 	var w: WeaponData = _get_active_weapon()
 	if w.magic_attack <= 0:
 		return 0
-	return w.magic_attack + maxi(0, stat_int - BASE_ATTRIBUTE_VALUE)
+	return w.magic_attack + int(floor(float(maxi(0, stat_int - BASE_ATTRIBUTE_VALUE)) * 0.6))
 
 
 func allocate_stat(stat_key: String) -> void:
@@ -1046,6 +1278,8 @@ func _apply_stat_allocation(stat_key: String) -> void:
 			stat_dex += 1
 		"int":
 			stat_int += 1
+			max_mp += 6
+			current_mp = mini(max_mp, current_mp + 6)
 		"luk":
 			stat_luk += 1
 		"agi":
@@ -1058,9 +1292,11 @@ func _apply_stat_allocation(stat_key: String) -> void:
 			return
 	stat_points -= 1
 	_on_weapon_updated()
+	_record_progress_server("allocated_stat", 1)
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 		_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
 		_sync_attributes.rpc(stat_points, stat_str, stat_dex, stat_int, stat_luk, stat_agi, stat_vit)
+		_sync_vitals_and_economy()
 	else:
 		stats_changed.emit()
 
@@ -1166,7 +1402,13 @@ func _ammo_label(ammo_type: String) -> String:
 
 
 func _find_empty_slot() -> int:
-	for i in range(inventory.size()):
+	return _find_empty_slot_for_tab(INV_TAB_EQUIP)
+
+
+func _find_empty_slot_for_tab(tab_idx: int) -> int:
+	var start_i: int = clampi(tab_idx, 0, 2) * INV_TAB_SIZE
+	var end_i: int = mini(inventory.size(), start_i + INV_TAB_SIZE)
+	for i in range(start_i, end_i):
 		if inventory[i] == null:
 			return i
 	return -1
@@ -1192,6 +1434,22 @@ func _on_shield_updated() -> void:
 
 
 func equip_from_inventory(slot_index: int) -> bool:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server() and is_multiplayer_authority():
+		request_equip_slot.rpc_id(1, slot_index)
+		return true
+	return _equip_from_inventory_server(slot_index)
+
+
+@rpc("any_peer", "reliable")
+func request_equip_slot(slot_index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_equip_from_inventory_server(slot_index)
+
+
+func _equip_from_inventory_server(slot_index: int) -> bool:
 	if slot_index < 0 or slot_index >= inventory.size():
 		return false
 	var slot = inventory[slot_index]
@@ -1202,15 +1460,17 @@ func equip_from_inventory(slot_index: int) -> bool:
 	if item is WeaponData:
 		var new_weapon := item as WeaponData
 		var previous: WeaponData = _get_active_weapon()
-		# 2-Handed weapons cannot be used with a Shield -> auto-unequip Shield into Inventory!
+		var extra_synced: int = -1
+		# 2-Handed weapons cannot be used with a Shield -> auto-unequip Shield into Equip tab!
 		if new_weapon.is_two_handed and equipped_shield != null:
 			var prev_shield: ShieldData = equipped_shield
-			var empty_for_shield: int = _find_empty_slot()
+			var empty_for_shield: int = _find_empty_slot_for_tab(INV_TAB_EQUIP)
 			if empty_for_shield == -1 and previous != null and not previous.is_unarmed:
-				return false  # Not enough room to unequip both
+				return false
 			if previous != null and not previous.is_unarmed:
 				inventory[slot_index] = {"item": previous, "count": 1}
 				inventory[empty_for_shield] = {"item": prev_shield, "count": 1}
+				extra_synced = empty_for_shield
 			else:
 				inventory[slot_index] = {"item": prev_shield, "count": 1}
 			equip_shield(null)
@@ -1221,6 +1481,9 @@ func equip_from_inventory(slot_index: int) -> bool:
 				inventory[slot_index] = null
 
 		equip_weapon(new_weapon)
+		_sync_slot_to_owner(slot_index)
+		if extra_synced != -1:
+			_sync_slot_to_owner(extra_synced)
 		inventory_changed.emit()
 		return true
 
@@ -1228,15 +1491,17 @@ func equip_from_inventory(slot_index: int) -> bool:
 		var new_shield := item as ShieldData
 		var cur_weapon: WeaponData = _get_active_weapon()
 		var prev_shield: ShieldData = equipped_shield
+		var extra_synced: int = -1
 
 		# Equipping a Shield while holding a 2H weapon auto-unequips the 2H weapon!
 		if cur_weapon.is_two_handed:
 			if prev_shield != null:
-				var extra_slot: int = _find_empty_slot()
+				var extra_slot: int = _find_empty_slot_for_tab(INV_TAB_EQUIP)
 				if extra_slot == -1:
 					return false
 				inventory[slot_index] = {"item": prev_shield, "count": 1}
 				inventory[extra_slot] = {"item": cur_weapon, "count": 1}
+				extra_synced = extra_slot
 			else:
 				inventory[slot_index] = {"item": cur_weapon, "count": 1}
 			equip_weapon(_get_bare_fists())
@@ -1247,6 +1512,9 @@ func equip_from_inventory(slot_index: int) -> bool:
 				inventory[slot_index] = null
 
 		equip_shield(new_shield)
+		_sync_slot_to_owner(slot_index)
+		if extra_synced != -1:
+			_sync_slot_to_owner(extra_synced)
 		inventory_changed.emit()
 		return true
 
@@ -1254,26 +1522,60 @@ func equip_from_inventory(slot_index: int) -> bool:
 
 
 func unequip_weapon() -> bool:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server() and is_multiplayer_authority():
+		request_unequip_weapon.rpc_id(1)
+		return true
+	return _unequip_weapon_server()
+
+
+@rpc("any_peer", "reliable")
+func request_unequip_weapon() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_unequip_weapon_server()
+
+
+func _unequip_weapon_server() -> bool:
 	var current: WeaponData = _get_active_weapon()
 	if current.is_unarmed:
 		return false
-	var empty_idx: int = _find_empty_slot()
+	var empty_idx: int = _find_empty_slot_for_tab(INV_TAB_EQUIP)
 	if empty_idx == -1:
 		return false
 	inventory[empty_idx] = {"item": current, "count": 1}
 	equip_weapon(_get_bare_fists())
+	_sync_slot_to_owner(empty_idx)
 	inventory_changed.emit()
 	return true
 
 
 func unequip_shield() -> bool:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server() and is_multiplayer_authority():
+		request_unequip_shield.rpc_id(1)
+		return true
+	return _unequip_shield_server()
+
+
+@rpc("any_peer", "reliable")
+func request_unequip_shield() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_unequip_shield_server()
+
+
+func _unequip_shield_server() -> bool:
 	if equipped_shield == null:
 		return false
-	var empty_idx: int = _find_empty_slot()
+	var empty_idx: int = _find_empty_slot_for_tab(INV_TAB_EQUIP)
 	if empty_idx == -1:
 		return false
 	inventory[empty_idx] = {"item": equipped_shield, "count": 1}
 	equip_shield(null)
+	_sync_slot_to_owner(empty_idx)
 	inventory_changed.emit()
 	return true
 
@@ -1281,6 +1583,11 @@ func unequip_shield() -> bool:
 func equip_weapon(weapon: WeaponData) -> void:
 	equipped_weapon = weapon if weapon != null else _get_bare_fists()
 	var active: WeaponData = _get_active_weapon()
+	if not active.is_unarmed:
+		if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+			_record_progress_server("equipped_weapon", 1)
+		elif is_multiplayer_authority():
+			report_tutorial_progress("equipped_weapon")
 	if multiplayer.has_multiplayer_peer():
 		if multiplayer.is_server():
 			_sync_weapon_path.rpc(active.resource_path)
@@ -1378,6 +1685,8 @@ func get_prone_anim_speed_scale() -> float:
 
 
 func _get_player_half_height() -> float:
+	if collision_shape and collision_shape.shape is CapsuleShape2D:
+		return (collision_shape.shape as CapsuleShape2D).height * 0.5
 	if collision_shape and collision_shape.shape is RectangleShape2D:
 		return (collision_shape.shape as RectangleShape2D).size.y * 0.5
 	return 40.0
@@ -1517,12 +1826,12 @@ func request_attack(is_prone_attack: bool = false, attack_variant: String = "swi
 			anim_speed_scale
 		)
 
-		# Bows & Crossbows visibly nock/draw during frames 0..4 and release on frame 5;
-		# Claws whip-flick on frame 2 for crisp shinobi star/knife launch!
+		# Bows & Crossbows nock/draw rapidly during frames 0..4 (5 * 0.30 = 1.50 frame-units, +233% faster!)
+		# and release right on frame 5; Claws whip-flick on frame 2!
 		if weapon.attack_animation in [&"attack_bow", &"attack_crossbow", &"attack_claw_throw"]:
 			_ranged_shot_token += 1
 			var token: int = _ranged_shot_token
-			var release_frame: float = 2.0 if weapon.attack_animation == &"attack_claw_throw" else 5.0
+			var release_frame: float = 2.0 if weapon.attack_animation == &"attack_claw_throw" else 1.5
 			var release_delay: float = (release_frame / 12.6) / maxf(anim_speed_scale, 0.25)
 			var proj_spd: float = weapon.projectile_speed
 			var proj_rng: float = weapon.projectile_range
@@ -1685,8 +1994,14 @@ func take_contact_damage(amount: int, from_pos: Vector2) -> void:
 	if current_hp <= 0:
 		_ranged_shot_token += 1
 		current_hp = max_hp
+		current_mp = max_mp
 		_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
-		_respawn_client.rpc_id(get_multiplayer_authority(), Vector2(0.0, 100.0))
+		_sync_vitals_and_economy()
+		var respawn_pos := Vector2(-1030.0, 70.0)
+		var wm := _get_world_map()
+		if wm and wm.has_method("get_zone_spawn_position"):
+			respawn_pos = wm.get_zone_spawn_position(current_zone_name)
+		_respawn_client.rpc_id(get_multiplayer_authority(), respawn_pos)
 		return
 
 	_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
@@ -1814,15 +2129,19 @@ func grant_exp(amount: int) -> void:
 		exp_to_next = int(round(exp_to_next * 1.45))
 		max_hp += 25
 		current_hp = max_hp
+		max_mp += 10
+		current_mp = max_mp
 		stat_points += 5
-		_level_min_damage_bonus += 2
-		_level_max_damage_bonus += 3
+		skill_points += 1
+		_level_min_damage_bonus += 1
+		_level_max_damage_bonus += 2
 		_on_weapon_updated()
 		leveled_up = true
 
 	_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
 	if leveled_up:
 		_sync_attributes.rpc(stat_points, stat_str, stat_dex, stat_int, stat_luk, stat_agi, stat_vit)
+		_sync_vitals_and_economy()
 		_show_level_up_effect.rpc()
 
 
@@ -1917,3 +2236,857 @@ func _play_attack_effect(
 		tw.tween_property(fx_spr, "position:x", center_x + 4.0 * facing, effect_duration * 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(fx_spr, "modulate:a", 0.0, effect_duration * 0.55).set_delay(effect_duration * 0.4)
 		tw.chain().tween_callback(fx_spr.queue_free)
+
+
+# --- MULTI-ZONE PORTAL TRAVEL & CAMERA BOUNDS ---
+
+func _get_world_map() -> Node2D:
+	var anc := get_parent()
+	while anc != null:
+		if anc.has_method("get_zone_bounds"):
+			return anc as Node2D
+		anc = anc.get_parent()
+	var cs := get_tree().current_scene
+	if cs is Node2D and cs.has_method("get_zone_bounds"):
+		return cs as Node2D
+	return null
+
+
+func _apply_zone_visuals_and_camera() -> void:
+	if not is_multiplayer_authority():
+		return
+	var wm := _get_world_map()
+	if not wm:
+		return
+	if wm.has_method("set_active_visual_zone"):
+		wm.set_active_visual_zone(current_zone_name)
+	if camera and wm.has_method("get_zone_bounds"):
+		var b: Rect2 = wm.get_zone_bounds(current_zone_name)
+		camera.limit_left = int(floor(b.position.x - 40.0))
+		camera.limit_right = int(ceil(b.position.x + b.size.x + 40.0))
+		camera.limit_top = int(floor(b.position.y - 120.0))
+		camera.limit_bottom = int(ceil(b.position.y + b.size.y + 180.0))
+	zone_changed.emit(current_zone_name)
+
+
+func travel_to_zone(zone_name: String, dest_pos: Vector2) -> void:
+	if not is_multiplayer_authority() or zone_name == "":
+		return
+	_stop_climbing()
+	_is_prone = false
+	_is_attacking = false
+	_is_prone_attacking = false
+	_is_landing = false
+	_was_on_floor = false
+	_overlapping_npcs.clear()
+	_overlapping_portals.clear()
+	_overlapping_ladders.clear()
+	velocity = Vector2.ZERO
+	current_zone_name = zone_name
+	global_position = dest_pos
+	_set_animation(&"idle", false)
+	_apply_zone_visuals_and_camera()
+
+	var wm := _get_world_map()
+	var banner: String = zone_name
+	if wm and wm.has_method("get_zone_display_name"):
+		banner = wm.get_zone_display_name(zone_name)
+	_spawn_floating_notice("Entered %s" % banner, Color(0.55, 0.96, 1.0))
+
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_handle_zone_travel_server(zone_name, dest_pos)
+		else:
+			request_zone_travel.rpc_id(1, zone_name, dest_pos)
+	else:
+		_handle_zone_travel_server(zone_name, dest_pos)
+
+
+@rpc("any_peer", "reliable")
+func request_zone_travel(zone_name: String, dest_pos: Vector2) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_handle_zone_travel_server(zone_name, dest_pos)
+
+
+func _handle_zone_travel_server(zone_name: String, dest_pos: Vector2) -> void:
+	current_zone_name = zone_name
+	global_position = dest_pos
+	if zone_name == "PayonAntTunnel":
+		_record_progress_server("entered_payon", 1)
+		if active_quests.has("q6_shanks_voyage") and not completed_quests.has("q6_shanks_voyage"):
+			_complete_quest_server("q6_shanks_voyage")
+
+
+# --- SERVER-AUTHORITATIVE TUTORIAL QUEST SYSTEM ---
+
+func accept_quest(quest_id: String) -> void:
+	if not QuestData.QUESTS.has(quest_id):
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_accept_quest_server(quest_id)
+		elif is_multiplayer_authority():
+			request_accept_quest.rpc_id(1, quest_id)
+	else:
+		_accept_quest_server(quest_id)
+
+
+@rpc("any_peer", "reliable")
+func request_accept_quest(quest_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_accept_quest_server(quest_id)
+
+
+func _accept_quest_server(quest_id: String) -> void:
+	if not QuestData.QUESTS.has(quest_id):
+		return
+	if active_quests.has(quest_id) or completed_quests.has(quest_id):
+		return
+	var q: Dictionary = QuestData.QUESTS[quest_id]
+	var prereq: String = str(q.get("prereq", ""))
+	if prereq != "" and not completed_quests.has(prereq):
+		return
+	active_quests.append(quest_id)
+	# Classic Maple Island Roger's Lesson: gently nibbles 15 HP and hands you 2 Red Potions so you can test healing!
+	if quest_id == "q2_roger_apple":
+		if current_hp > 20:
+			current_hp = maxi(20, current_hp - 15)
+		server_give_item("res://resources/items/red_potion.tres", 2)
+		if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+			_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
+		else:
+			stats_changed.emit()
+	_sync_quests_to_owner()
+
+
+func complete_quest(quest_id: String) -> void:
+	if not QuestData.QUESTS.has(quest_id):
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_complete_quest_server(quest_id)
+		elif is_multiplayer_authority():
+			request_complete_quest.rpc_id(1, quest_id)
+	else:
+		_complete_quest_server(quest_id)
+
+
+@rpc("any_peer", "reliable")
+func request_complete_quest(quest_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_complete_quest_server(quest_id)
+
+
+func _complete_quest_server(quest_id: String) -> void:
+	if not active_quests.has(quest_id) or completed_quests.has(quest_id):
+		return
+	if not QuestData.is_quest_complete(quest_id, quest_progress):
+		return
+	var q: Dictionary = QuestData.QUESTS[quest_id]
+	var reward_exp: int = int(q.get("exp_reward", 0))
+	var q_title: String = str(q.get("title", "Quest"))
+	active_quests.erase(quest_id)
+	completed_quests.append(quest_id)
+	if reward_exp > 0:
+		grant_exp(reward_exp)
+	_sync_quests_to_owner()
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_show_quest_complete_banner.rpc(q_title, reward_exp)
+	else:
+		_spawn_floating_notice("QUEST COMPLETE! +%d EXP" % reward_exp, Color(1.0, 0.90, 0.25))
+
+
+func report_tutorial_progress(step_key: String) -> void:
+	if not quest_progress.has(step_key):
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_record_progress_server(step_key, 1)
+		elif is_multiplayer_authority():
+			request_report_tutorial_progress.rpc_id(1, step_key)
+	else:
+		_record_progress_server(step_key, 1)
+
+
+@rpc("any_peer", "reliable")
+func request_report_tutorial_progress(step_key: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	if step_key in ["climbed", "equipped_weapon"]:
+		_record_progress_server(step_key, 1)
+
+
+func notify_enemy_defeated(enemy_kind: String) -> void:
+	if not multiplayer.is_server():
+		return
+	match enemy_kind:
+		"snail":
+			_record_progress_server("snails_killed", 1)
+		"clam", "oyster":
+			_record_progress_server("shellfish_killed", 1)
+		"hermit_crab":
+			_record_progress_server("hermit_crabs_killed", 1)
+		"crab":
+			_record_progress_server("crabs_killed", 1)
+		"ant":
+			_record_progress_server("ants_killed", 1)
+		"ant_egg":
+			_record_progress_server("eggs_killed", 1)
+
+
+func _record_progress_server(step_key: String, delta_amount: int) -> void:
+	if not quest_progress.has(step_key):
+		return
+	var prev: int = int(quest_progress[step_key])
+	quest_progress[step_key] = prev + delta_amount
+	_sync_quests_to_owner()
+
+
+func _sync_quests_to_owner() -> void:
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		var owner_id: int = get_multiplayer_authority()
+		if owner_id == 1:
+			quests_changed.emit()
+		else:
+			_sync_quest_state.rpc_id(owner_id, active_quests, completed_quests, quest_progress)
+	else:
+		quests_changed.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _sync_quest_state(p_active: Array, p_completed: Array, p_progress: Dictionary) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	active_quests = p_active.duplicate()
+	completed_quests = p_completed.duplicate()
+	quest_progress = p_progress.duplicate()
+	quests_changed.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _show_quest_complete_banner(quest_title: String, reward_exp: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	_spawn_floating_notice("%s Complete! +%d EXP" % [quest_title, reward_exp], Color(1.0, 0.90, 0.25))
+
+
+# --- NOVICE JOB, FIRST AID SKILL (LV 1..5 -> 1:1 TO 10:1 MP-TO-HP), BLITS & LOOT PICKUP ---
+
+static func format_blits(amount: int) -> String:
+	return "1 Blit" if amount == 1 else "%d Blits" % amount
+
+
+func get_first_aid_hp_per_mp(lvl: int = -1) -> int:
+	var use_lvl: int = first_aid_level if lvl < 0 else lvl
+	var idx: int = clampi(use_lvl - 1, 0, FIRST_AID_HP_PER_MP.size() - 1)
+	return FIRST_AID_HP_PER_MP[idx]
+
+
+func upgrade_first_aid() -> void:
+	if skill_points <= 0 or first_aid_level >= FIRST_AID_MAX_LEVEL:
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_upgrade_first_aid_server()
+		elif is_multiplayer_authority():
+			request_upgrade_first_aid.rpc_id(1)
+	else:
+		_upgrade_first_aid_server()
+
+
+@rpc("any_peer", "reliable")
+func request_upgrade_first_aid() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_upgrade_first_aid_server()
+
+
+func _upgrade_first_aid_server() -> void:
+	if skill_points <= 0 or first_aid_level >= FIRST_AID_MAX_LEVEL:
+		return
+	skill_points -= 1
+	first_aid_level += 1
+	_sync_vitals_and_economy()
+
+
+func cast_first_aid() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_first_aid_ms < 900:
+		return
+	if current_hp >= max_hp:
+		_last_first_aid_ms = now
+		_spawn_floating_notice("HP is already full!", Color(0.76, 0.94, 0.80))
+		return
+	if current_mp <= 0:
+		_last_first_aid_ms = now
+		_spawn_floating_notice("Not enough MP!", Color(0.48, 0.76, 1.0))
+		return
+	_last_first_aid_ms = now
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_cast_first_aid_server()
+		elif is_multiplayer_authority():
+			request_cast_first_aid.rpc_id(1)
+	else:
+		_cast_first_aid_server()
+
+
+@rpc("any_peer", "reliable")
+func request_cast_first_aid() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_cast_first_aid_server()
+
+
+func _cast_first_aid_server() -> void:
+	if current_hp <= 0 or current_hp >= max_hp or current_mp <= 0:
+		return
+	var rate: int = get_first_aid_hp_per_mp()
+	var missing_hp: int = max_hp - current_hp
+	var mp_needed: int = int(ceil(float(missing_hp) / float(rate)))
+	var mp_spent: int = clampi(mp_needed, 1, mini(FIRST_AID_MP_PER_CAST, current_mp))
+	var heal_amount: int = mini(missing_hp, mp_spent * rate)
+	if heal_amount <= 0:
+		return
+	current_mp = maxi(0, current_mp - mp_spent)
+	current_hp = mini(max_hp, current_hp + heal_amount)
+	_record_progress_server("healed_hp", 1)
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
+		_sync_vitals_and_economy()
+		_show_heal_effect.rpc(heal_amount, mp_spent)
+	else:
+		stats_changed.emit()
+		_spawn_floating_notice("+%d HP (-%d MP)" % [heal_amount, mp_spent], Color(0.42, 0.98, 0.56))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _show_heal_effect(heal_amount: int, mp_spent: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	if sprite:
+		var tw := create_tween()
+		tw.tween_property(sprite, "modulate", Color(0.65, 1.35, 0.78, 1.0), 0.12)
+		tw.tween_property(sprite, "modulate", Color.WHITE, 0.24)
+	var txt: String = ("+%d HP (-%d MP)" % [heal_amount, mp_spent]) if mp_spent > 0 else ("+%d HP" % heal_amount)
+	_spawn_floating_notice(txt, Color(0.42, 0.98, 0.56))
+
+
+func _sync_vitals_and_economy() -> void:
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_sync_mp_and_economy_rpc.rpc(current_mp, max_mp, skill_points, first_aid_level, mana_convert_level, blits, job_name)
+	else:
+		stats_changed.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _sync_mp_and_economy_rpc(p_mp: int, p_max_mp: int, p_sp: int, p_fa_lvl: int, p_mc_lvl: int, p_blits: int, p_job: String) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	current_mp = p_mp
+	max_mp = p_max_mp
+	skill_points = p_sp
+	first_aid_level = p_fa_lvl
+	mana_convert_level = p_mc_lvl
+	blits = p_blits
+	job_name = p_job
+	stats_changed.emit()
+
+
+# --- NOVICE SKILL: MANA CONVERT (LV 1..10 -> 15 HP TO 5..50 MP) ---
+
+func get_mana_convert_mp_gain(lvl: int = -1) -> int:
+	var use_lvl: int = mana_convert_level if lvl < 0 else lvl
+	var idx: int = clampi(use_lvl - 1, 0, MANA_CONVERT_MP_GAIN.size() - 1)
+	return MANA_CONVERT_MP_GAIN[idx]
+
+
+func upgrade_mana_convert() -> void:
+	if skill_points <= 0 or mana_convert_level >= MANA_CONVERT_MAX_LEVEL:
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_upgrade_mana_convert_server()
+		elif is_multiplayer_authority():
+			request_upgrade_mana_convert.rpc_id(1)
+	else:
+		_upgrade_mana_convert_server()
+
+
+@rpc("any_peer", "reliable")
+func request_upgrade_mana_convert() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_upgrade_mana_convert_server()
+
+
+func _upgrade_mana_convert_server() -> void:
+	if skill_points <= 0 or mana_convert_level >= MANA_CONVERT_MAX_LEVEL:
+		return
+	skill_points -= 1
+	mana_convert_level += 1
+	_sync_vitals_and_economy()
+
+
+func cast_mana_convert() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_mana_convert_ms < 900:
+		return
+	if current_mp >= max_mp:
+		_last_mana_convert_ms = now
+		_spawn_floating_notice("MP is already full!", Color(0.56, 0.84, 1.0))
+		return
+	if current_hp <= MANA_CONVERT_HP_COST:
+		_last_mana_convert_ms = now
+		_spawn_floating_notice("HP too low for Mana Convert!", Color(1.0, 0.45, 0.45))
+		return
+	_last_mana_convert_ms = now
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_cast_mana_convert_server()
+		elif is_multiplayer_authority():
+			request_cast_mana_convert.rpc_id(1)
+	else:
+		_cast_mana_convert_server()
+
+
+@rpc("any_peer", "reliable")
+func request_cast_mana_convert() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_cast_mana_convert_server()
+
+
+func _cast_mana_convert_server() -> void:
+	if current_hp <= MANA_CONVERT_HP_COST or current_mp >= max_mp:
+		return
+	var mp_gain: int = mini(max_mp - current_mp, get_mana_convert_mp_gain())
+	if mp_gain <= 0:
+		return
+	current_hp = maxi(1, current_hp - MANA_CONVERT_HP_COST)
+	current_mp = mini(max_mp, current_mp + mp_gain)
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
+		_sync_vitals_and_economy()
+		_show_mana_convert_effect.rpc(mp_gain, MANA_CONVERT_HP_COST)
+	else:
+		stats_changed.emit()
+		_spawn_floating_notice("+%d MP (-%d HP)" % [mp_gain, MANA_CONVERT_HP_COST], Color(0.45, 0.82, 1.0))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _show_mana_convert_effect(mp_gained: int, hp_spent: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	if sprite:
+		var tw := create_tween()
+		tw.tween_property(sprite, "modulate", Color(0.62, 0.84, 1.45, 1.0), 0.12)
+		tw.tween_property(sprite, "modulate", Color.WHITE, 0.24)
+	_spawn_floating_notice("+%d MP (-%d HP)" % [mp_gained, hp_spent], Color(0.45, 0.82, 1.0))
+
+
+# --- Z KEY LOOT PICKUP ---
+
+func try_pickup_loot() -> void:
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_try_pickup_loot_server()
+		elif is_multiplayer_authority():
+			request_pickup_loot.rpc_id(1)
+	else:
+		_try_pickup_loot_server()
+
+
+@rpc("any_peer", "reliable")
+func request_pickup_loot() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_try_pickup_loot_server()
+
+
+func _try_pickup_loot_server() -> void:
+	var closest: Node2D = null
+	var best_d2: float = 96.0 * 96.0
+	for drop in get_tree().get_nodes_in_group("loot_drops"):
+		if not (drop is Node2D) or not is_instance_valid(drop):
+			continue
+		if drop.get("_is_collected"):
+			continue
+		var diff: Vector2 = drop.global_position - global_position
+		if absf(diff.x) <= 78.0 and absf(diff.y) <= 74.0:
+			var d2: float = diff.length_squared()
+			if d2 < best_d2:
+				best_d2 = d2
+				closest = drop
+	if closest and closest.has_method("try_collect"):
+		closest.try_collect(self)
+
+
+# --- SERVER-AUTHORITATIVE INVENTORY GIVE/REMOVE, POTIONS & DYNAMIC SHOP ---
+
+func server_give_item(res_path: String, qty: int) -> bool:
+	if qty <= 0 or res_path == "" or not ResourceLoader.exists(res_path):
+		return false
+	var res := load(res_path)
+	if not (res is Resource):
+		return false
+	var max_stk: int = 1
+	if res is ItemData:
+		max_stk = (res as ItemData).max_stack
+	elif res is AmmoData:
+		max_stk = (res as AmmoData).max_stack
+
+	var tab: int = get_item_tab(res)
+	var tab_start: int = tab * INV_TAB_SIZE
+	var tab_end: int = mini(inventory.size(), tab_start + INV_TAB_SIZE)
+	var remaining: int = qty
+	var touched_slots: Array[int] = []
+
+	# 1. Stack into existing matching slots within the item's MapleStory tab first
+	if max_stk > 1:
+		for i in range(tab_start, tab_end):
+			var slot = inventory[i]
+			if slot is Dictionary and slot.get("item") == res:
+				var cur_c: int = int(slot.get("count", 0))
+				if cur_c < max_stk:
+					var add_n: int = mini(remaining, max_stk - cur_c)
+					slot["count"] = cur_c + add_n
+					remaining -= add_n
+					touched_slots.append(i)
+					if remaining <= 0:
+						break
+
+	# 2. Fill empty slots in the matching tab for any remainder
+	while remaining > 0:
+		var empty_i: int = _find_empty_slot_for_tab(tab)
+		if empty_i == -1:
+			break
+		var put_n: int = mini(remaining, max_stk)
+		inventory[empty_i] = {"item": res, "count": put_n}
+		remaining -= put_n
+		touched_slots.append(empty_i)
+
+	if touched_slots.is_empty():
+		return false
+
+	for si in touched_slots:
+		_sync_slot_to_owner(si)
+	inventory_changed.emit()
+	return remaining < qty
+
+
+func server_remove_slot_item(slot_idx: int, qty: int) -> bool:
+	if slot_idx < 0 or slot_idx >= inventory.size() or qty <= 0:
+		return false
+	var slot = inventory[slot_idx]
+	if not (slot is Dictionary):
+		return false
+	var cur_c: int = int(slot.get("count", 0))
+	if cur_c < qty:
+		return false
+	cur_c -= qty
+	if cur_c <= 0:
+		inventory[slot_idx] = null
+	else:
+		slot["count"] = cur_c
+	_sync_slot_to_owner(slot_idx)
+	inventory_changed.emit()
+	return true
+
+
+func _sync_slot_to_owner(slot_idx: int) -> void:
+	if not (multiplayer.has_multiplayer_peer() and multiplayer.is_server()):
+		return
+	var owner_id: int = get_multiplayer_authority()
+	if owner_id == 1:
+		return
+	var slot = inventory[slot_idx]
+	var rpath: String = ""
+	var cnt: int = 0
+	if slot is Dictionary and slot.get("item") is Resource:
+		rpath = (slot["item"] as Resource).resource_path
+		cnt = int(slot.get("count", 0))
+	_sync_inventory_slot.rpc_id(owner_id, slot_idx, rpath, cnt)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _sync_inventory_slot(slot_idx: int, res_path: String, count: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	if slot_idx < 0 or slot_idx >= inventory.size():
+		return
+	if res_path == "" or count <= 0 or not ResourceLoader.exists(res_path):
+		inventory[slot_idx] = null
+	else:
+		var res := load(res_path)
+		if res is Resource:
+			inventory[slot_idx] = {"item": res, "count": count}
+		else:
+			inventory[slot_idx] = null
+	inventory_changed.emit()
+
+
+func use_consumable_slot(slot_idx: int) -> bool:
+	if slot_idx < 0 or slot_idx >= inventory.size():
+		return false
+	var slot = inventory[slot_idx]
+	if not (slot is Dictionary) or not (slot.get("item") is ItemData):
+		return false
+	var it := slot["item"] as ItemData
+	if it.category != "consumable":
+		return false
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			return _use_consumable_server(slot_idx)
+		elif is_multiplayer_authority():
+			request_use_consumable.rpc_id(1, slot_idx)
+			return true
+	return _use_consumable_server(slot_idx)
+
+
+@rpc("any_peer", "reliable")
+func request_use_consumable(slot_idx: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_use_consumable_server(slot_idx)
+
+
+func _use_consumable_server(slot_idx: int) -> bool:
+	if slot_idx < 0 or slot_idx >= inventory.size():
+		return false
+	var slot = inventory[slot_idx]
+	if not (slot is Dictionary) or not (slot.get("item") is ItemData):
+		return false
+	var it := slot["item"] as ItemData
+	if it.category != "consumable":
+		return false
+	var did_heal: bool = false
+	if it.restore_hp > 0 and current_hp < max_hp:
+		current_hp = mini(max_hp, current_hp + it.restore_hp)
+		_record_progress_server("healed_hp", 1)
+		did_heal = true
+	if it.restore_mp > 0 and current_mp < max_mp:
+		current_mp = mini(max_mp, current_mp + it.restore_mp)
+		did_heal = true
+	if not did_heal:
+		return false
+	server_remove_slot_item(slot_idx, 1)
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
+		_sync_vitals_and_economy()
+		if it.restore_hp > 0:
+			_show_heal_effect.rpc(it.restore_hp, 0)
+		elif it.restore_mp > 0:
+			_show_mp_restore_effect.rpc(it.restore_mp)
+	else:
+		stats_changed.emit()
+	return true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _show_mp_restore_effect(mp_amount: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	_spawn_floating_notice("+%d MP" % mp_amount, Color(0.45, 0.80, 1.0))
+
+
+func buy_from_shop(vendor_id: String, item_id: String, qty: int = 1) -> void:
+	if qty <= 0 or vendor_id == "":
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_buy_from_shop_server(vendor_id, item_id, qty)
+		elif is_multiplayer_authority():
+			request_buy_from_shop.rpc_id(1, vendor_id, item_id, qty)
+	else:
+		_buy_from_shop_server(vendor_id, item_id, qty)
+
+
+@rpc("any_peer", "reliable")
+func request_buy_from_shop(vendor_id: String, item_id: String, qty: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_buy_from_shop_server(vendor_id, item_id, qty)
+
+
+func _buy_from_shop_server(vendor_id: String, item_id: String, qty: int) -> void:
+	var wm := _get_world_map()
+	if not wm or not wm.has_method("server_process_shop_buy"):
+		return
+	wm.server_process_shop_buy(self, vendor_id, item_id, qty)
+
+
+func sell_to_shop(vendor_id: String, slot_idx: int, qty: int = 1) -> void:
+	if qty <= 0 or vendor_id == "":
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_sell_to_shop_server(vendor_id, slot_idx, qty)
+		elif is_multiplayer_authority():
+			request_sell_to_shop.rpc_id(1, vendor_id, slot_idx, qty)
+	else:
+		_sell_to_shop_server(vendor_id, slot_idx, qty)
+
+
+@rpc("any_peer", "reliable")
+func request_sell_to_shop(vendor_id: String, slot_idx: int, qty: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_sell_to_shop_server(vendor_id, slot_idx, qty)
+
+
+func _sell_to_shop_server(vendor_id: String, slot_idx: int, qty: int) -> void:
+	var wm := _get_world_map()
+	if not wm or not wm.has_method("server_process_shop_sell"):
+		return
+	wm.server_process_shop_sell(self, vendor_id, slot_idx, qty)
+
+
+# --- SESSION-ONLY SHOP BUY-BACK (RESETS EVERY TIME SHOP CLOSES!) ---
+
+func buyback_from_shop(vendor_id: String, buyback_idx: int) -> void:
+	if buyback_idx < 0 or vendor_id == "":
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_buyback_from_shop_server(vendor_id, buyback_idx)
+		elif is_multiplayer_authority():
+			request_buyback_from_shop.rpc_id(1, vendor_id, buyback_idx)
+	else:
+		_buyback_from_shop_server(vendor_id, buyback_idx)
+
+
+@rpc("any_peer", "reliable")
+func request_buyback_from_shop(vendor_id: String, buyback_idx: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_buyback_from_shop_server(vendor_id, buyback_idx)
+
+
+func _buyback_from_shop_server(vendor_id: String, buyback_idx: int) -> void:
+	var wm := _get_world_map()
+	if not wm or not wm.has_method("server_process_shop_buyback"):
+		return
+	wm.server_process_shop_buyback(self, vendor_id, buyback_idx)
+
+
+func close_shop_session() -> void:
+	# Wipe local Buy-Back list immediately and instruct server to wipe its copy too!
+	if not shop_buyback_entries.is_empty():
+		shop_buyback_entries.clear()
+		buyback_changed.emit()
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_clear_buyback_server()
+		elif is_multiplayer_authority():
+			request_close_shop_session.rpc_id(1)
+	else:
+		_clear_buyback_server()
+
+
+@rpc("any_peer", "reliable")
+func request_close_shop_session() -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_clear_buyback_server()
+
+
+func _clear_buyback_server() -> void:
+	shop_buyback_entries.clear()
+	_sync_buyback_to_owner()
+
+
+func _sync_buyback_to_owner() -> void:
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		var owner_id: int = get_multiplayer_authority()
+		if owner_id == 1:
+			buyback_changed.emit()
+		else:
+			_sync_buyback_rpc.rpc_id(owner_id, shop_buyback_entries)
+	else:
+		buyback_changed.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _sync_buyback_rpc(entries: Array) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	shop_buyback_entries = entries.duplicate(true)
+	buyback_changed.emit()
+
+
+# --- PLAYER ITEM & EQUIPMENT DROPPING (MULTIPLAYER FLOOR PICKUP!) ---
+
+func drop_item_slot(slot_idx: int, qty: int = 1) -> void:
+	if slot_idx < 0 or slot_idx >= inventory.size() or qty <= 0:
+		return
+	if multiplayer.has_multiplayer_peer():
+		if multiplayer.is_server():
+			_drop_item_slot_server(slot_idx, qty)
+		elif is_multiplayer_authority():
+			request_drop_item.rpc_id(1, slot_idx, qty)
+	else:
+		_drop_item_slot_server(slot_idx, qty)
+
+
+@rpc("any_peer", "reliable")
+func request_drop_item(slot_idx: int, qty: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_drop_item_slot_server(slot_idx, qty)
+
+
+func _drop_item_slot_server(slot_idx: int, qty: int) -> void:
+	if slot_idx < 0 or slot_idx >= inventory.size() or qty <= 0:
+		return
+	var slot = inventory[slot_idx]
+	if not (slot is Dictionary) or not (slot.get("item") is Resource):
+		return
+	var res: Resource = slot["item"]
+	var rpath: String = res.resource_path
+	if rpath == "":
+		return
+	var avail: int = int(slot.get("count", 1))
+	var drop_qty: int = clampi(qty, 1, avail)
+	if not server_remove_slot_item(slot_idx, drop_qty):
+		return
+	var wm := _get_world_map()
+	if wm and wm.has_method("spawn_loot_drop"):
+		var facing: float = -1.0 if (sprite and sprite.flip_h) else 1.0
+		var drop_pos: Vector2 = global_position + Vector2(facing * 26.0, -10.0)
+		wm.spawn_loot_drop(drop_pos, rpath, drop_qty)
+
+

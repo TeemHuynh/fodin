@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/map_climbable.gd" id="1_climb"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_climb"]
+resource_local_to_scene = true
+size = Vector2(22, 136)
+
+[node name="PayonClimbable" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1_climb")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 58)
+shape = SubResource("RectangleShape2D_climb")

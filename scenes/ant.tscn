@@ -122,28 +122,28 @@ region = Rect2(132, 96, 44, 32)
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_r2c0")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r2c1")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r2c2")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r2c3")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r2c4")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r2c5")
+"texture": SubResource("AtlasTexture_r2c7")
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_r2c6")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_r2c7")
+"texture": SubResource("AtlasTexture_r2c5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r2c4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r2c3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r2c2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r2c1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r2c0")
 }],
 "loop": true,
 "name": &"chase",
@@ -197,28 +197,28 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_r1c0")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r1c1")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r1c2")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r1c3")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r1c4")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r1c5")
+"texture": SubResource("AtlasTexture_r1c7")
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_r1c6")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_r1c7")
+"texture": SubResource("AtlasTexture_r1c5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r1c4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r1c3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r1c2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r1c1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r1c0")
 }],
 "loop": true,
 "name": &"walk",
@@ -251,7 +251,7 @@ shape = SubResource("RectangleShape2D_ksxqp")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=718363625]
 texture_filter = 1
-position = Vector2(0, -12.5)
+position = Vector2(0, -10)
 scale = Vector2(1.9, 1.9)
 sprite_frames = SubResource("SpriteFrames_ant")
 animation = &"idle"

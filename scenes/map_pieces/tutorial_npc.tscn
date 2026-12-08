@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial_npc.gd" id="1_npc"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_npc"]
+size = Vector2(110, 96)
+
+[node name="TutorialNPC" type="Area2D"]
+z_index = 6
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("1_npc")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -40)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -44)
+shape = SubResource("RectangleShape2D_npc")
+
+[node name="QuestMarker" type="Label" parent="."]
+visible = false
+z_index = 12
+offset_left = -20.0
+offset_top = -114.0
+offset_right = 20.0
+offset_bottom = -82.0
+theme_override_colors/font_color = Color(1, 0.88, 0.16, 1)
+theme_override_colors/font_outline_color = Color(0.12, 0.08, 0.02, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+text = "!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TalkPrompt" type="Label" parent="."]
+visible = false
+z_index = 14
+offset_left = -56.0
+offset_top = -94.0
+offset_right = 56.0
+offset_bottom = -74.0
+theme_override_colors/font_color = Color(0.95, 1, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "[Up] Talk"
+horizontal_alignment = 1
+
+[node name="Nameplate" type="VBoxContainer" parent="."]
+z_index = 11
+offset_left = -84.0
+offset_top = 4.0
+offset_right = 84.0
+offset_bottom = 38.0
+mouse_filter = 2
+theme_override_constants/separation = -2
+
+[node name="NameLabel" type="Label" parent="Nameplate"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "Instructor Sera"
+horizontal_alignment = 1
+
+[node name="TitleLabel" type="Label" parent="Nameplate"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.84, 0.34, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+text = "<Movement & Controls>"
+horizontal_alignment = 1

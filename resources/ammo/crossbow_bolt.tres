@@ -13,4 +13,4 @@ icon = ExtResource("2_icon")
 projectile_texture = ExtResource("3_proj")
 bonus_damage = 1
 spin_speed = 0.0
-max_stack = 500
+max_stack = 2000

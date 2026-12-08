@@ -1,5 +1,8 @@
 extends Area2D
 
+## When true, climbing this object uses the hand-over-hand rope climbing animation ("climb_rope").
+@export var is_rope: bool = false
+
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)

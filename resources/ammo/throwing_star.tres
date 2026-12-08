@@ -11,6 +11,6 @@ ammo_type = "star"
 description = "Classic 4-point MapleStory throwing stars used by Claws (+2 ATK)."
 icon = ExtResource("2_icon")
 projectile_texture = ExtResource("3_proj")
-bonus_damage = 2
+bonus_damage = 1
 spin_speed = 1080.0
 max_stack = 500

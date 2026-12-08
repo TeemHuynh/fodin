@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_chitin_shell.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "chitin_shell"
+item_name = "Chitin Shell"
+category = "loot"
+description = "Dense, glossy crimson carapace plate sought after by smiths. High intrinsic value."
+icon = ExtResource("2_icon")
+intrinsic_value = 46
+max_stack = 999

@@ -1,8 +1,8 @@
 extends CharacterBody2D
 
 @export var move_speed: float = 90.0
-@export var max_hp: int = 30
-@export var current_hp: int = 30
+@export var max_hp: int = 18
+@export var current_hp: int = 18
 @export var facing_dir: int = 1:  # 1 = right, -1 = left
 	set(value):
 		facing_dir = value
@@ -15,7 +15,7 @@ extends CharacterBody2D
 @export var aggro_duration: float = 6.0
 
 @export_group("Knockback")
-@export var knockback_threshold_pct: float = 0.35  # 35% of 30 HP = 11+ dmg to knock back
+@export var knockback_threshold_pct: float = 0.35  # 35% of 18 HP = 7+ dmg to knock back
 @export var knockback_speed: float = 220.0
 @export var knockback_duration: float = 0.18
 
@@ -47,6 +47,9 @@ var _is_hurt_anim: bool = false
 
 func _ready() -> void:
 	add_to_group("enemies")
+	floor_snap_length = 12.0
+	floor_constant_speed = true
+	floor_stop_on_slope = true
 	current_hp = max_hp
 	if sprite:
 		sprite.animation_finished.connect(_on_sprite_animation_finished)
@@ -214,9 +217,32 @@ func take_damage(amount: int, is_crit: bool = false, attacker: Node = null) -> v
 			_knockback_timer = knockback_duration
 	
 	if current_hp <= 0:
-		if is_instance_valid(attacker) and attacker.has_method("grant_exp"):
-			attacker.grant_exp(exp_reward)
+		if is_instance_valid(attacker):
+			if attacker.has_method("grant_exp"):
+				attacker.grant_exp(exp_reward)
+			if attacker.has_method("notify_enemy_defeated"):
+				attacker.notify_enemy_defeated("ant")
+		_drop_loot()
 		queue_free()
+
+
+func _drop_loot() -> void:
+	var wm := get_tree().current_scene
+	if not wm or not wm.has_method("spawn_loot_drop"):
+		return
+	var dropped_any: bool = false
+	var table: Array = [
+		["res://resources/items/jellopy.tres", 0.72],
+		["res://resources/items/sticky_mucus.tres", 0.48],
+		["res://resources/items/ant_jaw.tres", 0.44],
+		["res://resources/items/chitin_shell.tres", 0.20],
+	]
+	for entry in table:
+		if randf() < float(entry[1]):
+			wm.spawn_loot_drop(global_position, str(entry[0]), 1)
+			dropped_any = true
+	if not dropped_any:
+		wm.spawn_loot_drop(global_position, "res://resources/items/jellopy.tres", 1)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -1,39 +1,99 @@
 extends Node2D
 
-const LADDER_SCRIPT = preload("res://scripts/ladder.gd")
+signal market_updated
 
-const TEX_PLATFORM = preload("res://sprites/ant_hell/platform_sandstone.png")
-const TEX_GROUND = preload("res://sprites/ant_hell/ground_sandstone.png")
-const TEX_WALL = preload("res://sprites/ant_hell/wall_sandstone.png")
-const TEX_LADDER = preload("res://sprites/ant_hell/ladder_mine.png")
-const TEX_ROPE = preload("res://sprites/ant_hell/rope_desert.png")
-const TEX_EGGS = preload("res://sprites/ant_hell/prop_ant_eggs.png")
-const TEX_RIBCAGE = preload("res://sprites/ant_hell/prop_ribcage.png")
-const TEX_TUNNEL = preload("res://sprites/ant_hell/prop_tunnel.png")
-const TEX_TORCH = preload("res://sprites/ant_hell/prop_torch.png")
-const TEX_STALACTITE = preload("res://sprites/ant_hell/prop_stalactite.png")
-const TEX_SIGNPOST = preload("res://sprites/ant_hell/prop_signpost.png")
-const TEX_ROCK = preload("res://sprites/ant_hell/prop_rock_mound.png")
-const TEX_PILLAR = preload("res://sprites/ant_hell/prop_pillar.png")
-const TEX_BG_FAR = preload("res://sprites/ant_hell/bg_cavern_far.png")
+## Multi-Zone World Map Controller
+## Hosts both Sunshore Beach (Tutorial Zone at x=0) and Payon Ant Tunnel I (at x=5000)
+## simultaneously on the same dedicated server so players can explore independently!
+## Every zone keeps its own editor-friendly MapLayout/ under Zones/<ZoneName>/!
 
+const TEX_WALL = preload("res://sprites/payon_ant/wall_payon.png")
+const TEX_STALACTITE = preload("res://sprites/payon_ant/prop_stalactite_slate.png")
+const TEX_TIMBER_PILLAR = preload("res://sprites/payon_ant/prop_timber_pillar.png")
+const TEX_BG_PAYON = preload("res://sprites/payon_ant/bg_payon_cave.png")
+const TEX_BG_BEACH = preload("res://sprites/beach/bg_beach_sky.png")
+const TEX_BG_BEACH_MID = preload("res://sprites/beach/bg_beach_mid.png")
+
+const ZONE_CONFIG: Dictionary = {
+	"SunshoreBeach": {
+		"region_name": "Tutorial Island",
+		"map_display_name": "Sunshore Island",
+		"origin_x": 0.0,
+		"left_wall_x": -1740.0,
+		"right_wall_x": 1740.0,
+		"ceiling_y": -480.0,
+		"max_ants": 0,
+		"max_total_ants": 0,
+		"max_eggs": 0,
+		"default_spawn": Vector2(-1580.0, 70.0),
+		"beach_mobs": {
+			"snail": {"count": 4, "surfaces": ["Floor_TidepoolShore", "Ledge_SnailDune"]},
+			"clam": {"count": 3, "surfaces": ["Floor_TidepoolShore", "Ledge_SnailDune"]},
+			"oyster": {"count": 2, "surfaces": ["Floor_TidepoolShore", "Ledge_HighReef"]},
+			"hermit_crab": {"count": 3, "surfaces": ["Floor_CrabCove", "Ledge_CrabReef", "Ledge_HighReef"]},
+			"crab": {"count": 3, "surfaces": ["Floor_CrabCove", "Ledge_CrabReef"]},
+		},
+	},
+	"PayonAntTunnel": {
+		"region_name": "Payon Cave",
+		"map_display_name": "Payon Ant Tunnel I",
+		"origin_x": 5000.0,
+		"left_wall_x": 3740.0,
+		"right_wall_x": 6260.0,
+		"ceiling_y": -560.0,
+		"max_ants": 8,
+		"max_total_ants": 16,
+		"max_eggs": 7,
+		"default_spawn": Vector2(3960.0, 70.0),
+	},
+}
+
+@export_group("Map Info")
+@export var region_name: String = "Tutorial Island"
+@export var map_display_name: String = "Sunshore Island"
+
+@export_group("Spawning")
 @export var player_scene: PackedScene = preload("res://scenes/player.tscn")
 @export var ant_scene: PackedScene = preload("res://scenes/ant.tscn")
-@export var max_ants: int = 10
-@export var edge_margin: float = 34.0  # Keeps ants from spawning right on a ledge
+@export var ant_egg_scene: PackedScene = preload("res://scenes/ant_egg.tscn")
+@export var loot_drop_scene: PackedScene = preload("res://scenes/loot_drop.tscn")
+@export var edge_margin: float = 36.0
 @export var ant_half_height: float = 15.0
+@export var egg_half_height: float = 22.0
+@export var beach_mob_half_height: float = 14.0
+
+const BEACH_MOB_SCENES: Dictionary = {
+	"snail": preload("res://scenes/mobs/snail.tscn"),
+	"clam": preload("res://scenes/mobs/clam.tscn"),
+	"oyster": preload("res://scenes/mobs/oyster.tscn"),
+	"hermit_crab": preload("res://scenes/mobs/hermit_crab.tscn"),
+	"crab": preload("res://scenes/mobs/crab.tscn"),
+}
 
 @onready var players_container: Node2D = $Players
 @onready var enemies_container: Node2D = $Enemies
+@onready var loot_container: Node2D = get_node_or_null("LootDrops")
+@onready var zones_container: Node2D = get_node_or_null("Zones")
+
+var vendor_economies: Dictionary = {}  # vendor_id -> ShopEconomy (auto-assigned to EVERY vendor!)
+var shop_economy: ShopEconomy = null   # Default convenience alias -> Merchant Mira
+var _beach_pbg: ParallaxBackground = null
+var _payon_pbg: ParallaxBackground = null
 
 var _ant_counter: int = 0
-var _torch_glows: Array[Polygon2D] = []
-var _torch_phases: Array[float] = []
-var _flicker_time: float = 0.0
+var _egg_counter: int = 0
+var _beach_mob_counter: int = 0
+var _loot_counter: int = 0
+var _zone_active_ants: Dictionary = {"SunshoreBeach": 0, "PayonAntTunnel": 0}
+var _zone_active_eggs: Dictionary = {"SunshoreBeach": 0, "PayonAntTunnel": 0}
+var _zone_active_beach_mobs: Dictionary = {}
 
 
 func _ready() -> void:
-	_build_ant_hell_cavern()
+	_register_all_vendors()
+	_build_beach_atmosphere()
+	_build_cavern_atmosphere()
+	set_active_visual_zone("SunshoreBeach")
 
 	if not multiplayer.is_server():
 		return
@@ -44,211 +104,387 @@ func _ready() -> void:
 	for peer_id in multiplayer.get_peers():
 		_spawn_player(peer_id)
 
-	for i in range(max_ants):
-		_spawn_ant_random()
+	# Wait 1 frame so all editor-placed platform nodes finish registering into "spawn_surfaces"
+	await get_tree().process_frame
+	_register_all_vendors()
+	for zname in ZONE_CONFIG.keys():
+		var cfg: Dictionary = ZONE_CONFIG[zname]
+		for _i in range(int(cfg["max_ants"])):
+			_spawn_ant_random(zname)
+		for _j in range(int(cfg["max_eggs"])):
+			_spawn_egg_random(zname)
+		var bmobs: Dictionary = cfg.get("beach_mobs", {})
+		for mob_kind in bmobs.keys():
+			var target_n: int = int(bmobs[mob_kind].get("count", 0))
+			for _k in range(target_n):
+				_spawn_beach_mob(zname, str(mob_kind))
 
 
 func _process(delta: float) -> void:
-	if _torch_glows.is_empty():
-		return
-	_flicker_time += delta
-	for i in range(_torch_glows.size()):
-		var glow: Polygon2D = _torch_glows[i]
-		if not is_instance_valid(glow):
-			continue
-		var phase: float = _torch_phases[i]
-		var pulse: float = 0.88 + 0.12 * sin(_flicker_time * 7.5 + phase) + 0.06 * cos(_flicker_time * 13.0 + phase * 1.7)
-		glow.scale = Vector2(pulse, pulse)
-		glow.color.a = 0.18 + 0.06 * sin(_flicker_time * 9.0 + phase)
+	# Tick every vendor's 30-45 minute dynamic pricing reset timer!
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		var any_reset: bool = false
+		for vid in vendor_economies.keys():
+			var econ: ShopEconomy = vendor_economies[vid]
+			if econ.advance_reset_timer(delta):
+				any_reset = true
+				print("[SERVER] Dynamic pricing reset for vendor: ", econ.vendor_name, " (next in ", econ.get_reset_countdown_text(), ")")
+		if any_reset:
+			_broadcast_all_markets(true)
+	else:
+		# Smooth client-side countdown display between server snapshots
+		for vid in vendor_economies.keys():
+			var econ: ShopEconomy = vendor_economies[vid]
+			econ.seconds_until_reset = maxf(0.0, econ.seconds_until_reset - delta)
 
 
-# --- RAGNAROK ONLINE: ANT HELL CAVERN BUILDER ---
-
-func _build_ant_hell_cavern() -> void:
-	var env := Node2D.new()
-	env.name = "AntHellEnvironment"
-	add_child(env)
-	move_child(env, 0)
-
-	# 1. Deep Morroc Subterranean Parallax Cavern Backdrop
-	_build_parallax_cavern(env)
-
-	# 2. Warm Desert Sunbeam Shafts streaming from ceiling sinkholes
-	_build_sunbeams(env)
-
-	# 3. Main Subterranean Cavern Floor (top surface at y = 190, x = -1220..+1220)
-	_build_cavern_ground(env, 0.0, 190.0, 2440.0)
-
-	# 4. Left & Right Sandstone Boundary Walls + Rocky Ceiling Cap
-	_build_boundary_wall(env, -1260.0, -180.0, 80.0, 1100.0)
-	_build_boundary_wall(env,  1260.0, -180.0, 80.0, 1100.0)
-	_build_ceiling_crust(env, -1260.0, 1260.0, -590.0)
-
-	# 5. Multi-Tier Terraced Sandstone Hunting Platforms (one-way, MapleStory x RO Ant Hell!)
-	# [center_x, top_y, width, is_spawn_surface]
-	var platforms: Array = [
-		# Tier 0.5: Stepping-stone sandstone rocks (jumpable straight from floor)
-		[-310.0,  122.0, 136.0, false],
-		[ 310.0,  122.0, 136.0, false],
-		# Tier 1: Lower Terraces
-		[-740.0,   48.0, 640.0, true],
-		[   0.0,   42.0, 460.0, true],
-		[ 740.0,   48.0, 640.0, true],
-		# Tier 2: Mid Cavern Galleries & Central Ant Nest Arch
-		[-840.0, -105.0, 560.0, true],
-		[   0.0, -115.0, 780.0, true],
-		[ 840.0, -105.0, 560.0, true],
-		# Tier 3: Upper Sun-Shaft Overlooks
-		[-580.0, -260.0, 580.0, true],
-		[ 580.0, -260.0, 580.0, true],
-		# Tier 4: Sunlit Queen's Alcove (crown terrace)
-		[   0.0, -410.0, 480.0, true],
-	]
-	for p in platforms:
-		_add_sandstone_platform(env, p[0], p[1], p[2], p[3])
-
-	# 6. Background Props (Ant Burrow Tunnels, Eggs, Fossils, Boulders, Signpost, Torches, Stalactites)
-	_populate_ant_hell_props(env)
-
-	# 7. Climbable Wooden Mine Ladders & Hanging Braided Desert Ropes
-	# [x, top_y, bottom_y, kind ("ladder" or "rope")]
-	var climbables: Array = [
-		# Floor <-> Tier 1
-		[-860.0,   48.0, 190.0, "ladder"],
-		[-520.0,   48.0, 190.0, "rope"],
-		[ -40.0,   42.0, 190.0, "ladder"],
-		[ 520.0,   48.0, 190.0, "rope"],
-		[ 860.0,   48.0, 190.0, "ladder"],
-		# Tier 1 <-> Tier 2
-		[-960.0, -105.0,  48.0, "rope"],
-		[-150.0, -115.0,  42.0, "ladder"],
-		[ 160.0, -115.0,  42.0, "rope"],
-		[ 960.0, -105.0,  48.0, "ladder"],
-		# Tier 2 <-> Tier 3
-		[-680.0, -260.0, -105.0, "ladder"],
-		[-330.0, -260.0, -115.0, "rope"],
-		[ 330.0, -260.0, -115.0, "rope"],
-		[ 680.0, -260.0, -105.0, "ladder"],
-		# Tier 4 Crown Alcove <-> Central Arch (long dramatic ropes passing beside Tier 3!)
-		[-175.0, -410.0, -115.0, "rope"],
-		[ 175.0, -410.0, -115.0, "rope"],
-	]
-	for c in climbables:
-		_add_climbable(env, c[0], c[1], c[2], c[3])
-
-	# 8. Subtle drifting golden desert dust motes inside the cavern
-	_build_dust_particles(env)
+func _register_all_vendors() -> void:
+	# Automatically assign a full dynamic-pricing ShopEconomy (with ±50% swing,
+	# exact-qty trade, and 30-45m reset) to EVERY vendor NPC placed in any zone!
+	get_vendor_economy("mira", "Merchant Mira")
+	for n in get_tree().get_nodes_in_group("tutorial_npcs"):
+		var nid: String = str(n.get("npc_id"))
+		var is_v: bool = bool(n.get("is_vendor")) or nid == "mira"
+		if is_v and nid != "":
+			var nname: String = str(n.get("npc_name"))
+			get_vendor_economy(nid, nname if nname != "" else nid.capitalize())
+	shop_economy = get_vendor_economy("mira", "Merchant Mira")
 
 
-func _build_parallax_cavern(parent: Node2D) -> void:
-	var pbg := ParallaxBackground.new()
-	pbg.layer = -10
-	parent.add_child(pbg)
+func get_vendor_economy(vendor_id: String, fallback_name: String = "") -> ShopEconomy:
+	var vid: String = vendor_id if vendor_id != "" else "mira"
+	if not vendor_economies.has(vid):
+		var vname: String = fallback_name if fallback_name != "" else ("Merchant Mira" if vid == "mira" else vid.capitalize())
+		vendor_economies[vid] = ShopEconomy.new(vid, vname)
+	return vendor_economies[vid]
 
-	# Solid warm-dark cavern base color fill so edges never show default grey clear color
+
+# --- ZONE LOOKUPS & VISUAL SWITCHING ---
+
+func get_zone_node(zone_name: String) -> Node2D:
+	if zones_container:
+		var z := zones_container.get_node_or_null(zone_name) as Node2D
+		if z:
+			return z
+	return self
+
+
+func get_zone_region_name(zone_name: String) -> String:
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	return str(cfg.get("region_name", region_name))
+
+
+func get_zone_display_name(zone_name: String) -> String:
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	return str(cfg.get("map_display_name", map_display_name))
+
+
+func get_zone_spawn_position(zone_name: String) -> Vector2:
+	var znode := get_zone_node(zone_name)
+	if znode:
+		var marker := znode.get_node_or_null("ZoneSpawnPoint") as Marker2D
+		if marker:
+			return marker.global_position
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	return cfg.get("default_spawn", Vector2(-1030.0, 70.0))
+
+
+func get_zone_bounds(zone_name: String) -> Rect2:
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, ZONE_CONFIG["SunshoreBeach"])
+	var min_x: float = float(cfg["left_wall_x"]) + 40.0
+	var max_x: float = float(cfg["right_wall_x"]) - 40.0
+	var min_y: float = float(cfg["ceiling_y"]) + 20.0
+	var max_y: float = 260.0
+	var znode := get_zone_node(zone_name)
+	if znode:
+		var plats_node := znode.get_node_or_null("MapLayout/Platforms")
+		if plats_node:
+			for child in plats_node.get_children():
+				if child is Node2D:
+					min_y = minf(min_y, child.global_position.y - 120.0)
+					max_y = maxf(max_y, child.global_position.y + 70.0)
+	return Rect2(Vector2(min_x, min_y), Vector2(maxf(200.0, max_x - min_x), maxf(200.0, max_y - min_y)))
+
+
+func get_map_bounds() -> Rect2:
+	return get_zone_bounds("SunshoreBeach")
+
+
+func get_spawn_position() -> Vector2:
+	return get_zone_spawn_position("SunshoreBeach")
+
+
+func set_active_visual_zone(zone_name: String) -> void:
+	var is_beach: bool = (zone_name == "SunshoreBeach")
+	if _beach_pbg:
+		_beach_pbg.visible = is_beach
+	if _payon_pbg:
+		_payon_pbg.visible = not is_beach
+
+
+# --- ZONE 1: SUNSHORE BEACH ATMOSPHERE ---
+
+func _build_beach_atmosphere() -> void:
+	var cfg: Dictionary = ZONE_CONFIG["SunshoreBeach"]
+	var left_x: float = float(cfg["left_wall_x"])
+	var right_x: float = float(cfg["right_wall_x"])
+	var ceil_y: float = float(cfg["ceiling_y"])
+
+	var amb := Node2D.new()
+	amb.name = "BeachAtmosphere"
+	add_child(amb)
+	move_child(amb, 0)
+
+	# 1. Seamless 3-Layer Tropical Sky, Distant Islands & Rolling Surf Parallax Backdrop!
+	_beach_pbg = ParallaxBackground.new()
+	_beach_pbg.layer = -10
+	amb.add_child(_beach_pbg)
+
+	# Layer 0 (Fixed Backdrop): Exact zenith sky fill above + deep sea fill below + ONE radiant sun!
+	var sky_fill := ParallaxLayer.new()
+	sky_fill.motion_scale = Vector2.ZERO
+	_beach_pbg.add_child(sky_fill)
+
+	var zenith_rect := ColorRect.new()
+	zenith_rect.position = Vector2(-2800.0, -1800.0)
+	zenith_rect.size = Vector2(5600.0, 1800.0)
+	zenith_rect.color = Color(0.173, 0.525, 0.855, 1.0)  # Matches top pixel row of bg_beach_sky.png!
+	sky_fill.add_child(zenith_rect)
+
+	var abyss_rect := ColorRect.new()
+	abyss_rect.position = Vector2(-2800.0, 0.0)
+	abyss_rect.size = Vector2(5600.0, 1800.0)
+	abyss_rect.color = Color(0.094, 0.580, 0.698, 1.0)  # Matches bottom pixel row of bg_beach_sky.png!
+	sky_fill.add_child(abyss_rect)
+
+	# Layer 1 (Far Sky, Clouds, Distant Islands + Lighthouse & Sparkling Sea — seamlessly mirrored every 1280px!)
+	var far_layer := ParallaxLayer.new()
+	far_layer.motion_scale = Vector2(0.12, 0.05)
+	far_layer.motion_mirroring = Vector2(1280.0, 0.0)
+	_beach_pbg.add_child(far_layer)
+
+	var far_spr := Sprite2D.new()
+	far_spr.texture = TEX_BG_BEACH
+	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	far_spr.centered = false
+	far_spr.scale = Vector2(2.0, 2.0)  # 640x360 -> 1280x720: horizon at y=-66, full sea coverage to y=+230!
+	far_spr.position = Vector2(0.0, -490.0)
+	far_layer.add_child(far_spr)
+
+	# Single Radiant Tropical Sun (placed above far sky gradient, never duplicated!)
+	var sun_layer := ParallaxLayer.new()
+	sun_layer.motion_scale = Vector2(0.03, 0.02)
+	_beach_pbg.add_child(sun_layer)
+	for sun_ring in [
+		[108.0, Color(1.0, 0.96, 0.72, 0.14)],
+		[72.0,  Color(1.0, 0.96, 0.76, 0.24)],
+		[44.0,  Color(1.0, 0.95, 0.68, 0.55)],
+		[28.0,  Color(1.0, 0.99, 0.88, 0.96)],
+	]:
+		var spoly := Polygon2D.new()
+		var spts := PackedVector2Array()
+		var srad: float = sun_ring[0]
+		for k in range(24):
+			var ang: float = TAU * float(k) / 24.0
+			spts.append(Vector2(cos(ang) * srad, sin(ang) * srad))
+		spoly.polygon = spts
+		spoly.color = sun_ring[1]
+		spoly.position = Vector2(360.0, -255.0)
+		sun_layer.add_child(spoly)
+
+	# Layer 2 (Midground Sailboat & Foamy Rolling Shoreline Surf — seamlessly mirrored every 1280px!)
+	var mid_layer := ParallaxLayer.new()
+	mid_layer.motion_scale = Vector2(0.32, 0.12)
+	mid_layer.motion_mirroring = Vector2(1280.0, 0.0)
+	_beach_pbg.add_child(mid_layer)
+
+	var mid_spr := Sprite2D.new()
+	mid_spr.texture = TEX_BG_BEACH_MID
+	mid_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mid_spr.centered = false
+	mid_spr.scale = Vector2(2.0, 2.0)  # 640x120 -> 1280x240: surf laps gently right behind the sandy shore!
+	mid_spr.position = Vector2(0.0, -34.0)
+	mid_layer.add_child(mid_spr)
+
+	# 2. Warm Diagonal Sunbeams across Sunshore Beach
+	var beams := Node2D.new()
+	beams.z_index = -3
+	amb.add_child(beams)
+	for b in [
+		[-1320.0, 130.0, 230.0, 0.08],
+		[ -520.0, 150.0, 270.0, 0.09],
+		[  340.0, 150.0, 260.0, 0.09],
+		[ 1240.0, 140.0, 240.0, 0.08],
+	]:
+		var poly := Polygon2D.new()
+		poly.polygon = PackedVector2Array([
+			Vector2(b[0] - b[1] * 0.5, ceil_y),
+			Vector2(b[0] + b[1] * 0.5, ceil_y),
+			Vector2(b[0] + b[2] * 0.5 + 95.0, 260.0),
+			Vector2(b[0] - b[2] * 0.5 + 35.0, 260.0),
+		])
+		poly.color = Color(1.0, 0.98, 0.80, b[3])
+		beams.add_child(poly)
+
+	# 3. Invisible Shoreline Boundary Walls (left ocean edge & right cliff edge)
+	_add_invisible_boundary_wall(amb, left_x, -120.0, 80.0, 1100.0)
+	_add_invisible_boundary_wall(amb, right_x, -120.0, 80.0, 1100.0)
+
+	# 4. Gentle Golden Sea-Breeze Sparkles
+	var sparkles := CPUParticles2D.new()
+	sparkles.name = "BeachBreezeSparkles"
+	sparkles.position = Vector2(0.0, -90.0)
+	sparkles.amount = 56
+	sparkles.lifetime = 6.5
+	sparkles.preprocess = 3.0
+	sparkles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	sparkles.emission_rect_extents = Vector2(1680.0, 280.0)
+	sparkles.direction = Vector2(0.85, -0.15)
+	sparkles.spread = 28.0
+	sparkles.gravity = Vector2(0.0, -1.5)
+	sparkles.initial_velocity_min = 10.0
+	sparkles.initial_velocity_max = 26.0
+	sparkles.scale_amount_min = 2.0
+	sparkles.scale_amount_max = 3.5
+	sparkles.color = Color(1.0, 0.98, 0.82, 0.42)
+	sparkles.z_index = 12
+	amb.add_child(sparkles)
+
+
+# --- ZONE 2: PAYON ANT TUNNEL ATMOSPHERE ---
+
+func _build_cavern_atmosphere() -> void:
+	var cfg: Dictionary = ZONE_CONFIG["PayonAntTunnel"]
+	var ox: float = float(cfg["origin_x"])
+	var left_x: float = float(cfg["left_wall_x"])
+	var right_x: float = float(cfg["right_wall_x"])
+	var ceil_y: float = float(cfg["ceiling_y"])
+
+	var amb := Node2D.new()
+	amb.name = "CavernAtmosphere"
+	add_child(amb)
+	move_child(amb, 1)
+
+	# 1. Misty Payon Cave Parallax Subterranean Backdrop + Weathered Wooden Mine Pillars
+	_payon_pbg = ParallaxBackground.new()
+	_payon_pbg.layer = -10
+	amb.add_child(_payon_pbg)
+
 	var bg_fill_layer := ParallaxLayer.new()
 	bg_fill_layer.motion_scale = Vector2.ZERO
-	pbg.add_child(bg_fill_layer)
+	_payon_pbg.add_child(bg_fill_layer)
 	var bg_rect := ColorRect.new()
 	bg_rect.position = Vector2(-2400.0, -1400.0)
 	bg_rect.size = Vector2(4800.0, 2800.0)
-	bg_rect.color = Color(0.14, 0.08, 0.06, 1.0)
+	bg_rect.color = Color(0.06, 0.085, 0.125, 1.0)
 	bg_fill_layer.add_child(bg_rect)
 
-	# Far tiled Morroc subterranean canyon backdrop
 	var far_layer := ParallaxLayer.new()
 	far_layer.motion_scale = Vector2(0.24, 0.16)
 	far_layer.motion_mirroring = Vector2(1024.0, 0.0)
-	pbg.add_child(far_layer)
+	_payon_pbg.add_child(far_layer)
 
 	var far_spr := Sprite2D.new()
-	far_spr.texture = TEX_BG_FAR
+	far_spr.texture = TEX_BG_PAYON
 	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	far_spr.centered = false
 	far_spr.scale = Vector2(2.0, 2.3)
 	far_spr.position = Vector2(-512.0, -560.0)
 	far_layer.add_child(far_spr)
 
-	# Mid-distance carved sandstone rock pillars
 	var mid_layer := ParallaxLayer.new()
 	mid_layer.motion_scale = Vector2(0.52, 0.32)
 	mid_layer.motion_mirroring = Vector2(1280.0, 0.0)
-	pbg.add_child(mid_layer)
+	_payon_pbg.add_child(mid_layer)
 
 	for px in [-520.0, -140.0, 260.0, 580.0]:
 		var pil := Sprite2D.new()
-		pil.texture = TEX_PILLAR
+		pil.texture = TEX_TIMBER_PILLAR
 		pil.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		pil.scale = Vector2(2.2, 4.4)
+		pil.scale = Vector2(2.0, 4.4)
 		pil.position = Vector2(px, -110.0)
-		pil.modulate = Color(0.56, 0.42, 0.34, 0.85)
+		pil.modulate = Color(0.62, 0.68, 0.78, 0.85)
 		mid_layer.add_child(pil)
 
-
-func _build_sunbeams(parent: Node2D) -> void:
-	var beams_root := Node2D.new()
-	beams_root.name = "Sunbeams"
-	beams_root.z_index = -3
-	parent.add_child(beams_root)
-
-	# Dramatic diagonal desert sunbeams pouring through ceiling sinkholes!
-	var beam_specs: Array = [
-		[-720.0, 120.0, 220.0, 0.08],
-		[ -30.0, 180.0, 320.0, 0.12],
-		[ 680.0, 130.0, 230.0, 0.08],
-	]
-	for b in beam_specs:
-		var cx: float = b[0]
-		var top_w: float = b[1]
-		var bot_w: float = b[2]
-		var alpha: float = b[3]
+	# 2. Cool Moonlight / Mist Shafts filtering through Payon Cave ceiling fissures
+	var beams := Node2D.new()
+	beams.z_index = -3
+	amb.add_child(beams)
+	for b in [
+		[ox - 940.0, 100.0, 190.0, 0.07],
+		[ox - 120.0, 160.0, 290.0, 0.09],
+		[ox + 880.0, 130.0, 240.0, 0.08],
+	]:
 		var poly := Polygon2D.new()
 		poly.polygon = PackedVector2Array([
-			Vector2(cx - top_w * 0.5, -590.0),
-			Vector2(cx + top_w * 0.5, -590.0),
-			Vector2(cx + bot_w * 0.5 + 95.0, 210.0),
-			Vector2(cx - bot_w * 0.5 + 45.0, 210.0),
+			Vector2(b[0] - b[1] * 0.5, ceil_y),
+			Vector2(b[0] + b[1] * 0.5, ceil_y),
+			Vector2(b[0] + b[2] * 0.5 + 85.0, 260.0),
+			Vector2(b[0] - b[2] * 0.5 + 35.0, 260.0),
 		])
-		poly.color = Color(1.0, 0.84, 0.48, alpha)
-		beams_root.add_child(poly)
+		poly.color = Color(0.64, 0.86, 1.0, b[3])
+		beams.add_child(poly)
+
+	# 3. Solid Left & Right Cave Boundary Walls + Stalactite Ceiling Cap
+	_add_stone_boundary_wall(amb, left_x, -160.0, 80.0, 1100.0)
+	_add_stone_boundary_wall(amb, right_x, -160.0, 80.0, 1100.0)
+
+	var ceil_rect := ColorRect.new()
+	ceil_rect.position = Vector2(left_x - 200.0, ceil_y - 360.0)
+	ceil_rect.size = Vector2((right_x - left_x) + 400.0, 360.0)
+	ceil_rect.color = Color(0.05, 0.07, 0.105, 1.0)
+	ceil_rect.z_index = 4
+	amb.add_child(ceil_rect)
+
+	var x: float = left_x + 40.0
+	var idx: int = 0
+	while x < right_x - 40.0:
+		var lx: float = x - ox
+		if absf(lx + 940.0) > 65.0 and absf(lx + 120.0) > 85.0 and absf(lx - 880.0) > 70.0:
+			var stal := Sprite2D.new()
+			stal.texture = TEX_STALACTITE
+			stal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var sc: float = 1.65 if (idx % 2 == 0) else 2.0
+			stal.scale = Vector2(sc if idx % 3 != 0 else -sc, sc)
+			stal.position = Vector2(x, ceil_y + (24.0 * sc) - 6.0)
+			stal.z_index = 3
+			amb.add_child(stal)
+		x += 108.0
+		idx += 1
+
+	# 4. Drifting Payon Cave Mist & Firefly Motes
+	var motes := CPUParticles2D.new()
+	motes.name = "PayonCaveMotes"
+	motes.position = Vector2(ox, -140.0)
+	motes.amount = 64
+	motes.lifetime = 8.0
+	motes.preprocess = 4.0
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	motes.emission_rect_extents = Vector2(1150.0, 340.0)
+	motes.direction = Vector2(0.25, -0.6)
+	motes.spread = 55.0
+	motes.gravity = Vector2(0.0, -2.5)
+	motes.initial_velocity_min = 4.0
+	motes.initial_velocity_max = 14.0
+	motes.scale_amount_min = 2.0
+	motes.scale_amount_max = 4.0
+	motes.color = Color(0.68, 0.94, 0.88, 0.34)
+	motes.z_index = 12
+	amb.add_child(motes)
 
 
-func _build_cavern_ground(parent: Node2D, center_x: float, top_y: float, width: float) -> void:
-	var ground := StaticBody2D.new()
-	ground.name = "Ground"
-	ground.position = Vector2(center_x, top_y)
-	ground.add_to_group("spawn_surfaces")
-	parent.add_child(ground)
-
+func _add_invisible_boundary_wall(parent: Node2D, cx: float, cy: float, w: float, h: float) -> void:
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(cx, cy)
+	parent.add_child(wall)
 	var col := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(width, 40.0)
+	rect.size = Vector2(w, h)
 	col.shape = rect
-	col.position = Vector2(0.0, 20.0)
-	ground.add_child(col)
-
-	# Deep sandstone floor texture repeating seamlessly horizontally
-	var spr := Sprite2D.new()
-	spr.texture = TEX_GROUND
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	spr.region_enabled = true
-	spr.region_rect = Rect2(0.0, 0.0, width / 1.5, 96.0)
-	spr.scale = Vector2(1.5, 1.5)
-	spr.position = Vector2(0.0, 72.0)
-	spr.z_index = 2
-	ground.add_child(spr)
-
-	# Solid subterranean bedrock apron extending down below floor so camera never sees void
-	var apron := ColorRect.new()
-	apron.position = Vector2(-width * 0.5 - 120.0, 140.0)
-	apron.size = Vector2(width + 240.0, 480.0)
-	apron.color = Color(0.16, 0.086, 0.062, 1.0)
-	apron.z_index = 1
-	ground.add_child(apron)
+	wall.add_child(col)
 
 
-func _build_boundary_wall(parent: Node2D, cx: float, cy: float, w: float, h: float) -> void:
+func _add_stone_boundary_wall(parent: Node2D, cx: float, cy: float, w: float, h: float) -> void:
 	var wall := StaticBody2D.new()
 	wall.position = Vector2(cx, cy)
 	parent.add_child(wall)
@@ -270,217 +506,7 @@ func _build_boundary_wall(parent: Node2D, cx: float, cy: float, w: float, h: flo
 	wall.add_child(spr)
 
 
-func _build_ceiling_crust(parent: Node2D, x_min: float, x_max: float, ceil_y: float) -> void:
-	var ceil_rect := ColorRect.new()
-	ceil_rect.position = Vector2(x_min - 200.0, ceil_y - 360.0)
-	ceil_rect.size = Vector2((x_max - x_min) + 400.0, 360.0)
-	ceil_rect.color = Color(0.11, 0.055, 0.045, 1.0)
-	ceil_rect.z_index = 4
-	parent.add_child(ceil_rect)
-
-	# Jagged hanging sandstone stalactites lining the cavern ceiling!
-	var x: float = x_min + 40.0
-	var idx: int = 0
-	while x < x_max - 40.0:
-		# Leave tiny light-shaft openings near x = -720, -30, +680
-		if absf(x + 720.0) > 65.0 and absf(x + 30.0) > 85.0 and absf(x - 680.0) > 65.0:
-			var stal := Sprite2D.new()
-			stal.texture = TEX_STALACTITE
-			stal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			var sc: float = 1.65 if (idx % 2 == 0) else 2.0
-			stal.scale = Vector2(sc if idx % 3 != 0 else -sc, sc)
-			stal.position = Vector2(x, ceil_y + (24.0 * sc) - 6.0)
-			stal.z_index = 3
-			parent.add_child(stal)
-		x += 108.0
-		idx += 1
-
-
-func _add_sandstone_platform(parent: Node2D, cx: float, top_y: float, width: float, is_spawn_surface: bool) -> void:
-	var body := StaticBody2D.new()
-	body.position = Vector2(cx, top_y)
-	if is_spawn_surface:
-		body.add_to_group("spawn_surfaces")
-	parent.add_child(body)
-
-	var col := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(width, 20.0)
-	col.shape = rect
-	col.position = Vector2(0.0, 10.0)
-	col.one_way_collision = true
-	body.add_child(col)
-
-	# Seamlessly tiled Morroc sandstone ledge (top sand edge aligns flush with y=0!)
-	var spr := Sprite2D.new()
-	spr.texture = TEX_PLATFORM
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	spr.region_enabled = true
-	spr.region_rect = Rect2(0.0, 0.0, width / 1.5, 32.0)
-	spr.scale = Vector2(1.5, 1.5)
-	spr.position = Vector2(0.0, 24.0)
-	spr.z_index = 2
-	body.add_child(spr)
-
-
-func _add_climbable(parent: Node2D, x_pos: float, top_y: float, bottom_y: float, kind: String) -> void:
-	var climb_h: float = maxf(64.0, bottom_y - top_y)
-	var mid_y: float = (top_y + bottom_y) * 0.5
-
-	var area := Area2D.new()
-	area.name = ("Rope_%d" if kind == "rope" else "Ladder_%d") % int(absf(x_pos))
-	area.position = Vector2(x_pos, mid_y)
-	area.collision_layer = 0
-	area.collision_mask = 2
-	area.set_script(LADDER_SCRIPT)
-	parent.add_child(area)
-
-	# Slightly extend collision top above the upper ledge so pressing Down on top grabs immediately!
-	var col := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(28.0 if kind == "ladder" else 22.0, climb_h + 14.0)
-	col.shape = rect
-	col.position = Vector2(0.0, -3.0)
-	area.add_child(col)
-
-	var tex: Texture2D = TEX_ROPE if kind == "rope" else TEX_LADDER
-	var sc: float = 1.5
-	var spr := Sprite2D.new()
-	spr.texture = tex
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	spr.region_enabled = true
-	spr.region_rect = Rect2(0.0, 0.0, float(tex.get_width()), (climb_h + 6.0) / sc)
-	spr.scale = Vector2(sc, sc)
-	spr.position = Vector2(0.0, 0.0)
-	spr.z_index = 4
-	area.add_child(spr)
-
-
-func _populate_ant_hell_props(parent: Node2D) -> void:
-	var props := Node2D.new()
-	props.name = "CavernProps"
-	props.z_index = 1
-	parent.add_child(props)
-
-	# Background Ant Burrow Tunnels carved into cavern walls behind platforms
-	for t in [
-		Vector2(-1060.0, 190.0), Vector2(-690.0, 190.0), Vector2(700.0, 190.0), Vector2(1050.0, 190.0),
-		Vector2(-790.0, -105.0), Vector2(0.0, -115.0), Vector2(820.0, -105.0),
-		Vector2(0.0, -410.0),
-	]:
-		_place_prop(props, TEX_TUNNEL, t, 1.8, false, 0)
-
-	# Iconic RO Ant Hell Egg Clusters nestled on every tier!
-	for e in [
-		[Vector2(-980.0, 190.0), 1.45, false],
-		[Vector2(-220.0, 190.0), 1.35, true],
-		[Vector2( 660.0, 190.0), 1.55, false],
-		[Vector2(-640.0,  48.0), 1.35, false],
-		[Vector2( 630.0,  48.0), 1.45, true],
-		[Vector2(-240.0, -115.0), 1.45, false],
-		[Vector2( 250.0, -115.0), 1.35, true],
-		[Vector2(-520.0, -260.0), 1.40, false],
-		[Vector2( 530.0, -260.0), 1.40, true],
-		[Vector2(-115.0, -410.0), 1.60, false],
-		[Vector2( 115.0, -410.0), 1.50, true],
-	]:
-		_place_prop(props, TEX_EGGS, e[0], e[1], e[2], 1)
-
-	# Sun-bleached desert beast fossil ribcages
-	for r in [
-		[Vector2(-620.0, 190.0), 1.5, false],
-		[Vector2( 220.0, 190.0), 1.35, true],
-		[Vector2( 740.0, -105.0), 1.45, false],
-		[Vector2(-740.0, -260.0), 1.35, true],
-	]:
-		_place_prop(props, TEX_RIBCAGE, r[0], r[1], r[2], 1)
-
-	# Classic RO wooden signpost welcoming adventurers at spawn!
-	_place_prop(props, TEX_SIGNPOST, Vector2(-135.0, 190.0), 1.55, false, 1)
-
-	# Decorative sandstone boulder mounds
-	for rk in [
-		[Vector2(-1140.0, 190.0), 1.7, false],
-		[Vector2( 1130.0, 190.0), 1.7, true],
-		[Vector2(  950.0,  48.0), 1.3, false],
-		[Vector2(-1010.0, -105.0), 1.3, true],
-		[Vector2(  350.0, -115.0), 1.25, false],
-	]:
-		_place_prop(props, TEX_ROCK, rk[0], rk[1], rk[2], 1)
-
-	# Flickering Wooden Mine Torches illuminating ladders, ropes, and egg chambers!
-	var torch_spots: Array = [
-		Vector2(-810.0, 190.0), Vector2( -95.0, 190.0), Vector2( 125.0, 190.0), Vector2( 810.0, 190.0),
-		Vector2(-460.0,  48.0), Vector2( 170.0,  42.0), Vector2( 460.0,  48.0),
-		Vector2(-610.0, -105.0), Vector2( -95.0, -115.0), Vector2( 105.0, -115.0), Vector2( 620.0, -105.0),
-		Vector2(-420.0, -260.0), Vector2( 420.0, -260.0),
-		Vector2( -70.0, -410.0), Vector2(  70.0, -410.0),
-	]
-	for idx in range(torch_spots.size()):
-		_place_torch(props, torch_spots[idx], float(idx) * 1.13)
-
-
-func _place_prop(parent: Node2D, tex: Texture2D, floor_pos: Vector2, sc: float, flip_x: bool, z_ord: int) -> void:
-	var spr := Sprite2D.new()
-	spr.texture = tex
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.flip_h = flip_x
-	spr.scale = Vector2(sc, sc)
-	spr.position = Vector2(floor_pos.x, floor_pos.y - float(tex.get_height()) * sc * 0.5 + 2.0)
-	spr.z_index = z_ord
-	parent.add_child(spr)
-
-
-func _place_torch(parent: Node2D, floor_pos: Vector2, phase: float) -> void:
-	var sc: float = 1.55
-	var spr := Sprite2D.new()
-	spr.texture = TEX_TORCH
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.scale = Vector2(sc, sc)
-	spr.position = Vector2(floor_pos.x, floor_pos.y - float(TEX_TORCH.get_height()) * sc * 0.5 + 2.0)
-	spr.z_index = 1
-	parent.add_child(spr)
-
-	# Warm radial ambient glow halo pulsing gently around the flame
-	var glow := Polygon2D.new()
-	var pts := PackedVector2Array()
-	var radius: float = 68.0
-	for k in range(16):
-		var ang: float = TAU * float(k) / 16.0
-		pts.append(Vector2(cos(ang) * radius, sin(ang) * radius))
-	glow.polygon = pts
-	glow.position = Vector2(floor_pos.x, floor_pos.y - float(TEX_TORCH.get_height()) * sc + 14.0)
-	glow.color = Color(1.0, 0.65, 0.2, 0.2)
-	glow.z_index = 0
-	parent.add_child(glow)
-	_torch_glows.append(glow)
-	_torch_phases.append(phase)
-
-
-func _build_dust_particles(parent: Node2D) -> void:
-	var dust := CPUParticles2D.new()
-	dust.name = "DesertDustMotes"
-	dust.position = Vector2(0.0, -160.0)
-	dust.amount = 64
-	dust.lifetime = 7.5
-	dust.preprocess = 4.0
-	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(1150.0, 340.0)
-	dust.direction = Vector2(0.4, 0.8)
-	dust.spread = 35.0
-	dust.gravity = Vector2(2.0, 4.0)
-	dust.initial_velocity_min = 6.0
-	dust.initial_velocity_max = 18.0
-	dust.scale_amount_min = 2.0
-	dust.scale_amount_max = 4.0
-	dust.color = Color(1.0, 0.88, 0.56, 0.35)
-	dust.z_index = 12
-	parent.add_child(dust)
-
-
-# --- MULTIPLAYER PLAYER & ANT SPAWNING ---
+# --- MULTIPLAYER PLAYER & PER-ZONE ENEMY SPAWNING ---
 
 func _spawn_player(peer_id: int) -> void:
 	if players_container.has_node(str(peer_id)):
@@ -489,8 +515,11 @@ func _spawn_player(peer_id: int) -> void:
 	var player := player_scene.instantiate()
 	player.name = str(peer_id)
 	players_container.add_child(player)
-	player.global_position = Vector2(randf_range(-110.0, 110.0), 110.0)
-	print("[SERVER] Spawned player for peer ", peer_id)
+	var base_pos: Vector2 = get_zone_spawn_position("SunshoreBeach")
+	player.global_position = base_pos + Vector2(randf_range(-35.0, 35.0), 0.0)
+	if peer_id != 1:
+		_sync_all_vendor_markets.rpc_id(peer_id, _export_all_vendor_snapshots(), false)
+	print("[SERVER] Spawned player for peer ", peer_id, " on Sunshore Beach")
 
 
 func _despawn_player(peer_id: int) -> void:
@@ -499,37 +528,333 @@ func _despawn_player(peer_id: int) -> void:
 		print("[SERVER] Despawned player for peer ", peer_id)
 
 
-func _get_random_surface_point() -> Vector2:
-	var surfaces := get_tree().get_nodes_in_group("spawn_surfaces")
+func _get_zone_spawn_surfaces(zone_name: String) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	var znode := get_zone_node(zone_name)
+	if not znode:
+		return out
+	var plats := znode.get_node_or_null("MapLayout/Platforms")
+	if not plats:
+		return out
+	for child in plats.get_children():
+		if child is Node2D and child.is_in_group("spawn_surfaces"):
+			out.append(child)
+	return out
+
+
+func _get_random_surface_point(zone_name: String, half_height: float) -> Vector2:
+	var surfaces := _get_zone_spawn_surfaces(zone_name)
 	if surfaces.is_empty():
-		return Vector2(0.0, 110.0)
+		return get_zone_spawn_position(zone_name)
 
 	var surface: Node2D = surfaces.pick_random()
 	var col := surface.get_node_or_null("CollisionShape2D") as CollisionShape2D
-	if not col or not (col.shape is RectangleShape2D):
-		return surface.global_position
+	if not col or col.disabled or not (col.shape is RectangleShape2D):
+		return surface.global_position - Vector2(0.0, half_height)
 
 	var size: Vector2 = col.shape.size * col.global_scale
 	var half_w: float = maxf(0.0, (size.x * 0.5) - edge_margin)
 	var random_x: float = col.global_position.x + randf_range(-half_w, half_w)
-	var surface_top_y: float = col.global_position.y - (size.y * 0.5) - ant_half_height
+	var surface_top_y: float = col.global_position.y - (size.y * 0.5) - half_height
 
 	return Vector2(random_x, surface_top_y)
 
 
-func _spawn_ant_random() -> void:
+func _spawn_ant_random(zone_name: String) -> void:
+	_spawn_ant_at(zone_name, _get_random_surface_point(zone_name, ant_half_height))
+
+
+func _spawn_ant_at(zone_name: String, spawn_pos: Vector2, force_spawn: bool = false) -> void:
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	if cfg.is_empty():
+		return
+	var cur_ants: int = int(_zone_active_ants.get(zone_name, 0))
+	if not force_spawn and cur_ants >= int(cfg["max_total_ants"]):
+		return
 	_ant_counter += 1
+	_zone_active_ants[zone_name] = cur_ants + 1
 	var ant := ant_scene.instantiate()
 	ant.name = "Ant_%d" % _ant_counter
-	ant.global_position = _get_random_surface_point()
 	enemies_container.add_child(ant)
+	ant.global_position = spawn_pos
+	ant.tree_exited.connect(_on_ant_died.bind(zone_name))
 
-	ant.tree_exited.connect(_on_ant_died)
 
-
-func _on_ant_died() -> void:
+func _on_ant_died(zone_name: String) -> void:
+	_zone_active_ants[zone_name] = maxi(0, int(_zone_active_ants.get(zone_name, 0)) - 1)
 	if not is_inside_tree() or not multiplayer.is_server():
 		return
 	await get_tree().create_timer(4.0).timeout
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	if not is_inside_tree():
+		return
+	if int(_zone_active_ants.get(zone_name, 0)) < int(cfg.get("max_ants", 0)):
+		_spawn_ant_random(zone_name)
+	# If eggs were paused at max_total_ants, top eggs back up once players clear ants!
+	if int(_zone_active_eggs.get(zone_name, 0)) < int(cfg.get("max_eggs", 0)):
+		_spawn_egg_random(zone_name)
+
+
+func _spawn_egg_random(zone_name: String) -> void:
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	if cfg.is_empty():
+		return
+	var cur_eggs: int = int(_zone_active_eggs.get(zone_name, 0))
+	var cur_ants: int = int(_zone_active_ants.get(zone_name, 0))
+	# Don't queue extra eggs if the zone is already at full ant population;
+	# once an egg exists, it is 100% guaranteed to hatch into a live Ant!
+	if cur_eggs >= int(cfg["max_eggs"]) or cur_ants >= int(cfg["max_total_ants"]):
+		return
+	_egg_counter += 1
+	_zone_active_eggs[zone_name] = cur_eggs + 1
+	var egg := ant_egg_scene.instantiate()
+	egg.name = "AntEgg_%d" % _egg_counter
+	enemies_container.add_child(egg)
+	egg.global_position = _get_random_surface_point(zone_name, egg_half_height)
+	egg.hatched.connect(_on_egg_hatched.bind(zone_name))
+	egg.tree_exited.connect(_on_egg_removed.bind(zone_name))
+
+
+func _on_egg_hatched(egg_pos: Vector2, zone_name: String) -> void:
+	if not is_inside_tree() or not multiplayer.is_server():
+		return
+	# Defer safely out of physics step & ALWAYS force-spawn the Ant so no hatching egg ever vanishes!
+	var hatch_pos: Vector2 = egg_pos + Vector2(0.0, egg_half_height - ant_half_height - 2.0)
+	call_deferred("_spawn_ant_at", zone_name, hatch_pos, true)
+
+
+func _on_egg_removed(zone_name: String) -> void:
+	_zone_active_eggs[zone_name] = maxi(0, int(_zone_active_eggs.get(zone_name, 0)) - 1)
+	if not is_inside_tree() or not multiplayer.is_server():
+		return
+	await get_tree().create_timer(10.0).timeout
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	if is_inside_tree() and int(_zone_active_eggs.get(zone_name, 0)) < int(cfg.get("max_eggs", 0)):
+		_spawn_egg_random(zone_name)
+
+
+func _get_named_surface_point(zone_name: String, surface_names: Array, half_height: float) -> Vector2:
+	var znode := get_zone_node(zone_name)
+	var candidates: Array[Node2D] = []
+	if znode:
+		var plats := znode.get_node_or_null("MapLayout/Platforms")
+		if plats:
+			for sname in surface_names:
+				var node := plats.get_node_or_null(str(sname)) as Node2D
+				if node:
+					candidates.append(node)
+	if candidates.is_empty():
+		return _get_random_surface_point(zone_name, half_height)
+	var surface: Node2D = candidates.pick_random()
+	var col := surface.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if not col or col.disabled or not (col.shape is RectangleShape2D):
+		return surface.global_position - Vector2(0.0, half_height)
+	var size: Vector2 = col.shape.size * col.global_scale
+	var half_w: float = maxf(0.0, (size.x * 0.5) - edge_margin)
+	var random_x: float = col.global_position.x + randf_range(-half_w, half_w)
+	var surface_top_y: float = col.global_position.y - (size.y * 0.5) - half_height
+	return Vector2(random_x, surface_top_y)
+
+
+func _spawn_beach_mob(zone_name: String, mob_kind: String) -> void:
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	var bmobs: Dictionary = cfg.get("beach_mobs", {})
+	if not bmobs.has(mob_kind) or not BEACH_MOB_SCENES.has(mob_kind):
+		return
+	var spec: Dictionary = bmobs[mob_kind]
+	var max_n: int = int(spec.get("count", 0))
+	var key: String = "%s:%s" % [zone_name, mob_kind]
+	var cur_n: int = int(_zone_active_beach_mobs.get(key, 0))
+	if cur_n >= max_n:
+		return
+	_beach_mob_counter += 1
+	_zone_active_beach_mobs[key] = cur_n + 1
+	var mob_scene: PackedScene = BEACH_MOB_SCENES[mob_kind]
+	var mob := mob_scene.instantiate()
+	mob.name = "%s_%d" % [mob_kind.capitalize(), _beach_mob_counter]
+	enemies_container.add_child(mob)
+	var surfaces: Array = spec.get("surfaces", [])
+	mob.global_position = _get_named_surface_point(zone_name, surfaces, beach_mob_half_height)
+	mob.tree_exited.connect(_on_beach_mob_died.bind(zone_name, mob_kind))
+
+
+func _on_beach_mob_died(zone_name: String, mob_kind: String) -> void:
+	var key: String = "%s:%s" % [zone_name, mob_kind]
+	_zone_active_beach_mobs[key] = maxi(0, int(_zone_active_beach_mobs.get(key, 0)) - 1)
+	if not is_inside_tree() or not multiplayer.is_server():
+		return
+	await get_tree().create_timer(4.5).timeout
 	if is_inside_tree():
-		_spawn_ant_random()
+		_spawn_beach_mob(zone_name, mob_kind)
+
+
+# --- LOOT DROPS & DYNAMIC SUPPLY/DEMAND SHOP ECONOMY ---
+
+func spawn_loot_drop(world_pos: Vector2, res_path: String, qty: int = 1) -> void:
+	if not multiplayer.is_server():
+		return
+	if not loot_container or not loot_drop_scene:
+		return
+	if res_path == "" or not ResourceLoader.exists(res_path):
+		return
+	_loot_counter += 1
+	var drop := loot_drop_scene.instantiate()
+	drop.name = "Loot_%d" % _loot_counter
+	drop.item_resource_path = res_path
+	drop.quantity = maxi(1, qty)
+	drop.global_position = world_pos + Vector2(randf_range(-12.0, 12.0), -10.0)
+	loot_container.add_child(drop)
+
+
+func _export_all_vendor_snapshots() -> Dictionary:
+	var all_snaps: Dictionary = {}
+	for vid in vendor_economies.keys():
+		all_snaps[vid] = (vendor_economies[vid] as ShopEconomy).export_snapshot()
+	return all_snaps
+
+
+func _broadcast_all_markets(was_reset: bool = false) -> void:
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_sync_all_vendor_markets.rpc(_export_all_vendor_snapshots(), was_reset)
+	else:
+		market_updated.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _sync_all_vendor_markets(all_snaps: Dictionary, was_reset: bool = false) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	for vid in all_snaps.keys():
+		var econ: ShopEconomy = get_vendor_economy(str(vid))
+		econ.apply_snapshot(all_snaps[vid])
+	shop_economy = get_vendor_economy("mira", "Merchant Mira")
+	market_updated.emit()
+	if was_reset:
+		for p in get_tree().get_nodes_in_group("players"):
+			if p.is_multiplayer_authority() and p.has_method("_spawn_floating_notice"):
+				p._spawn_floating_notice("Vendor Prices Reset!", Color(1.0, 0.92, 0.42))
+
+
+func server_process_shop_buy(player: Node, vendor_id: String, item_id: String, qty: int) -> void:
+	if not multiplayer.is_server() or not ShopEconomy.CATALOG.has(item_id) or qty <= 0:
+		return
+	var entry: Dictionary = ShopEconomy.CATALOG[item_id]
+	if not bool(entry["shop_buyable"]):
+		return
+	var max_q: int = int(entry.get("max_buy_qty", 999))
+	var buy_qty: int = clampi(qty, 1, max_q)
+	var econ: ShopEconomy = get_vendor_economy(vendor_id)
+	var cost: int = econ.quote_buy_total(item_id, buy_qty)
+	if int(player.get("blits")) < cost:
+		_notify_player_trade_msg(player, "Not enough Blits! Need %s" % player.format_blits(cost), Color(1.0, 0.50, 0.38))
+		return
+	var res_path: String = str(entry["res_path"])
+	if not player.server_give_item(res_path, buy_qty):
+		_notify_player_trade_msg(player, "Inventory is full!", Color(1.0, 0.55, 0.35))
+		return
+	var paid: int = econ.commit_buy(item_id, buy_qty)
+	player.blits -= paid
+	player._sync_vitals_and_economy()
+	_broadcast_all_markets(false)
+	_notify_player_trade_msg(player, "Bought %dx %s (-%s)" % [buy_qty, str(entry["name"]), player.format_blits(paid)], Color(0.76, 0.96, 1.0))
+
+
+func server_process_shop_sell(player: Node, vendor_id: String, slot_idx: int, qty: int) -> void:
+	if not multiplayer.is_server() or qty <= 0:
+		return
+	if slot_idx < 0 or slot_idx >= player.inventory.size():
+		return
+	var slot = player.inventory[slot_idx]
+	if not (slot is Dictionary) or not (slot.get("item") is Resource):
+		return
+	var res: Resource = slot["item"]
+	var avail: int = int(slot.get("count", 0))
+	var sell_qty: int = mini(qty, avail)
+	if sell_qty <= 0:
+		return
+
+	var econ: ShopEconomy = get_vendor_economy(vendor_id)
+	var item_id: String = econ.get_item_id_for_resource(res)
+	if item_id == "":
+		_notify_player_trade_msg(player, "%s doesn't buy that item." % econ.vendor_name, Color(1.0, 0.72, 0.45))
+		return
+
+	if not player.server_remove_slot_item(slot_idx, sell_qty):
+		return
+	var earned: int = econ.commit_sell(item_id, sell_qty)
+	player.blits += earned
+	var item_label: String = str(ShopEconomy.CATALOG[item_id]["name"])
+	# Record in this player's session-only Buy-Back stack (wiped the instant they close the shop!)
+	player.shop_buyback_entries.push_front({
+		"vendor_id": econ.vendor_id,
+		"item_id": item_id,
+		"res_path": res.resource_path,
+		"name": item_label,
+		"qty": sell_qty,
+		"price_paid": earned,
+	})
+	player._sync_vitals_and_economy()
+	player._sync_buyback_to_owner()
+	_broadcast_all_markets(false)
+	_notify_player_trade_msg(player, "Sold %dx %s (+%s)" % [sell_qty, item_label, player.format_blits(earned)], Color(1.0, 0.90, 0.36))
+
+
+func server_process_shop_buyback(player: Node, vendor_id: String, buyback_idx: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if buyback_idx < 0 or buyback_idx >= player.shop_buyback_entries.size():
+		return
+	var entry: Dictionary = player.shop_buyback_entries[buyback_idx]
+	if str(entry.get("vendor_id", "")) != vendor_id:
+		return
+	var refund_cost: int = int(entry.get("price_paid", 0))
+	if int(player.get("blits")) < refund_cost:
+		_notify_player_trade_msg(player, "Not enough Blits to buy back! Need %s" % player.format_blits(refund_cost), Color(1.0, 0.50, 0.38))
+		return
+	var rpath: String = str(entry.get("res_path", ""))
+	var qty: int = int(entry.get("qty", 1))
+	if not player.server_give_item(rpath, qty):
+		_notify_player_trade_msg(player, "Inventory is full!", Color(1.0, 0.55, 0.35))
+		return
+	player.blits -= refund_cost
+	player.shop_buyback_entries.remove_at(buyback_idx)
+	# Reverse the vendor stock bump so accidental sell + buy-back leaves market clean!
+	var econ: ShopEconomy = get_vendor_economy(vendor_id)
+	var item_id: String = str(entry.get("item_id", ""))
+	if item_id != "" and econ.stock.has(item_id):
+		econ.stock[item_id] = maxf(0.0, float(econ.stock[item_id]) - float(qty))
+	player._sync_vitals_and_economy()
+	player._sync_buyback_to_owner()
+	_broadcast_all_markets(false)
+	_notify_player_trade_msg(player, "Bought back %dx %s (-%s)" % [qty, str(entry.get("name", "Item")), player.format_blits(refund_cost)], Color(0.64, 0.98, 0.78))
+
+
+func _notify_player_trade_msg(player: Node, msg: String, color: Color) -> void:
+	if not player:
+		return
+	var owner_id: int = player.get_multiplayer_authority()
+	if multiplayer.has_multiplayer_peer() and owner_id != 1:
+		_show_trade_notice.rpc_id(owner_id, player.global_position, msg, color)
+	elif player.has_method("_spawn_floating_notice"):
+		player._spawn_floating_notice(msg, color)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _show_trade_notice(world_pos: Vector2, msg: String, color: Color) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	var lbl := Label.new()
+	lbl.text = msg
+	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_color_override("font_color", color)
+	lbl.z_index = 118
+	get_tree().current_scene.add_child(lbl)
+	lbl.global_position = world_pos + Vector2(-58.0, -68.0)
+	var tw := lbl.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "global_position:y", lbl.global_position.y - 34.0, 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.35).set_delay(0.5)
+	tw.chain().tween_callback(lbl.queue_free)
+

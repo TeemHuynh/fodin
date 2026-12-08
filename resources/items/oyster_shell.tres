@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_oyster_shell.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "oyster_shell"
+item_name = "Oyster Shell"
+category = "loot"
+description = "A rugged mother-of-pearl lined shell from a Pearl Oyster. Popular with Sunshore craftsmen."
+icon = ExtResource("2_icon")
+intrinsic_value = 18
+max_stack = 999

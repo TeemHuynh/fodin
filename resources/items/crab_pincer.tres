@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_crab_pincer.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "crab_pincer"
+item_name = "Crab Pincer"
+category = "loot"
+description = "A thick crimson claw snapped off a Shore Crab. Worth solid Blits at any shop."
+icon = ExtResource("2_icon")
+intrinsic_value = 32
+max_stack = 999

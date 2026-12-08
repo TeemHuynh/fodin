@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/loot_drop.gd" id="1_loot"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_jellopy.png" id="2_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_loot"]
+size = Vector2(20, 20)
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_loot"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath(".:item_resource_path")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:quantity")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
+[node name="LootDrop" type="CharacterBody2D"]
+z_index = 8
+collision_layer = 0
+collision_mask = 1
+script = ExtResource("1_loot")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -10)
+shape = SubResource("RectangleShape2D_loot")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -12)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("2_tex")
+
+[node name="NameLabel" type="Label" parent="."]
+z_index = 10
+offset_left = -64.0
+offset_top = 1.0
+offset_right = 64.0
+offset_bottom = 17.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "Jellopy"
+horizontal_alignment = 1
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_loot")

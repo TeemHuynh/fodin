@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/map_prop.gd" id="1_prop"]
+
+[node name="PayonProp" type="Node2D"]
+z_index = 1
+script = ExtResource("1_prop")
+
+[node name="GlowHalo" type="Polygon2D" parent="."]
+visible = false
+z_index = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = 1

@@ -9,21 +9,33 @@ const DEFAULT_BINDS: Dictionary = {
 	"move_down": KEY_DOWN,
 	"jump": KEY_ALT,
 	"attack": KEY_CTRL,
+	"pickup": KEY_Z,
+	"skill_first_aid": KEY_1,
+	"skill_mana_convert": KEY_2,
 	"toggle_equipment": KEY_E,
 	"toggle_inventory": KEY_I,
 	"toggle_stats": KEY_S,
+	"toggle_skills": KEY_K,
+	"toggle_minimap": KEY_M,
+	"toggle_quests": KEY_Q,
 }
 
 const ACTION_LABELS: Dictionary = {
 	"move_left": "Move Left",
 	"move_right": "Move Right",
-	"move_up": "Climb Up",
+	"move_up": "Climb Up / Talk / Portal",
 	"move_down": "Climb Down / Drop",
 	"jump": "Jump",
 	"attack": "Basic Attack",
+	"pickup": "Pick Up Loot",
+	"skill_first_aid": "Skill: First Aid",
+	"skill_mana_convert": "Skill: Mana Convert",
 	"toggle_equipment": "Equipment Window",
 	"toggle_inventory": "Inventory Window",
 	"toggle_stats": "Stats Window",
+	"toggle_skills": "Skills Window",
+	"toggle_minimap": "Mini-Map Toggle",
+	"toggle_quests": "Quest Tracker",
 }
 
 

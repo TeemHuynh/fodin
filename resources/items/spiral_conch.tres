@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_spiral_conch.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "spiral_conch"
+item_name = "Spiral Conch"
+category = "loot"
+description = "A sturdy golden conch once worn by a Hermit Crab. Traders collect them for island souvenirs."
+icon = ExtResource("2_icon")
+intrinsic_value = 24
+max_stack = 999

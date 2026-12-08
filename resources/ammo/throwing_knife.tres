@@ -11,6 +11,6 @@ ammo_type = "star"
 description = "Balanced steel throwing knives used as ammunition for Claws (+2 ATK)."
 icon = ExtResource("2_icon")
 projectile_texture = ExtResource("3_proj")
-bonus_damage = 2
+bonus_damage = 1
 spin_speed = 960.0
 max_stack = 500

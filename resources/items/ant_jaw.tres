@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_ant_jaw.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "ant_jaw"
+item_name = "Ant Jaw"
+category = "loot"
+description = "A razor-serrated crimson mandible from a Payon Ant. Fetches a solid price in Blits."
+icon = ExtResource("2_icon")
+intrinsic_value = 28
+max_stack = 999

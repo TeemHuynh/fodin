@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_cracked_eggshell.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "cracked_eggshell"
+item_name = "Cracked Eggshell"
+category = "loot"
+description = "Hard mineral-rich shell shard from an Ant Egg. Ground into armor polish by town merchants."
+icon = ExtResource("2_icon")
+intrinsic_value = 22
+max_stack = 999

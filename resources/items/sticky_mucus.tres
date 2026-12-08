@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://sprites/items/loot_sticky_mucus.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "sticky_mucus"
+item_name = "Sticky Mucus"
+category = "loot"
+description = "Thick adhesive gel prized by alchemists and bowyers. Sell at the shop for Blits."
+icon = ExtResource("2_icon")
+intrinsic_value = 18
+max_stack = 999

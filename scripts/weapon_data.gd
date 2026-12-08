@@ -24,8 +24,10 @@ extends Resource
 @export var is_two_handed: bool = false
 
 @export_group("Attack Speed")
-@export var attack_cooldown_ms: int = 1286
+@export var attack_cooldown_ms: int = 810
 @export_range(0.2, 3.0, 0.05) var attack_speed: float = 1.0
+## Authentic MapleStory attack speed tier label (e.g. "Fast (4)", "Fast (5)", "Normal (6)", "Slow (7)").
+@export var attack_speed_label: String = "Normal (6)"
 
 @export_group("Attack Reach & Slash Effect")
 ## Swing arc / hitbox reach (width, height) in pixels.
