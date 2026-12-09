@@ -63,7 +63,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 12
-text = "Instructor Sera"
+text = "Lumi"
 horizontal_alignment = 1
 
 [node name="TitleLabel" type="Label" parent="Nameplate"]
@@ -72,5 +72,5 @@ theme_override_colors/font_color = Color(0.98, 0.84, 0.34, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 10
-text = "<Movement & Controls>"
+text = "<Shoreline Guide>"
 horizontal_alignment = 1

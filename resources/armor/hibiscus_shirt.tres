@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_hibiscus_shirt.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "hibiscus_shirt"
+armor_name = "Hibiscus Tunic"
+slot_type = "top"
+description = "A vibrant coral-rose island shirt stitched with sunlit threads."
+icon = ExtResource("2_icon")
+primary_color = Color(0.99, 0.48, 0.58, 1)
+shadow_color = Color(0.8, 0.28, 0.42, 1)
+defense = 3
+bonus_hp = 12
+bonus_str = 1
+intrinsic_value = 130

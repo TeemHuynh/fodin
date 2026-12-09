@@ -15,10 +15,15 @@ run/main_scene="uid://dtm8sd7wcuaic"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[audio]
+
+driver/mix_rate=48000
+
 [autoload]
 
 NetworkManager="*uid://qn60xr7ryrli"
 KeybindManager="*uid://d034i1i8pbckh"
+SoundManager="*res://scripts/sound_manager.gd"
 
 [display]
 

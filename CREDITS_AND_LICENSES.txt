@@ -1,0 +1,24 @@
+================================================================================
+AUDIO CREDITS & COMMERCIAL LICENSES (STEAM RELEASE RECORD)
+================================================================================
+
+All sound effects in res://audio/sfx/custom/ are sourced exclusively from free,
+commercially licensed royalty-free / CC0 packs:
+
+1. Kenney — Interface Sounds
+   - Source: https://kenney.nl/assets/interface-sounds
+   - License: CC0 1.0 Universal (Public Domain, commercial use permitted, no attribution required)
+   - Used for: ui_click.wav, ui_open.wav, ui_close.wav, loot_drop.wav, loot_pickup.wav
+
+2. Leohpaz — RPG Essentials SFX (Free!)
+   - Source: https://leohpaz.itch.io/rpg-essentials-sfx-free
+   - License: Free Royalty-Free Commercial License (personal & commercial games permitted; no standalone resale or AI training)
+   - Used for: equip.wav, unequip.wav, jump.wav, crit.wav, dodge_miss.wav, block.wav,
+     player_hurt.wav, mob_defeat.wav, skill_first_aide.wav, skill_mp_aide.wav,
+     potion_use.wav, shop_coin.wav, portal_warp.wav, level_up.wav
+
+3. Shapeforms Audio — Free Sound Effects
+   - Source: https://shapeforms.itch.io/shapeforms-audio-free-sfx
+   - License: Royalty-Free Commercial License (personal & commercial games permitted)
+   - Used for: swing_light.wav, swing_heavy.wav, ranged_shot.wav, hit.wav,
+     quest_accept.wav, quest_complete.wav

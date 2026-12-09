@@ -15,7 +15,7 @@ script = ExtResource("1_oru6e")
 [node name="SunshoreBeach" type="Node2D" parent="Zones"]
 
 [node name="ZoneSpawnPoint" type="Marker2D" parent="Zones/SunshoreBeach"]
-position = Vector2(-1580, 70)
+position = Vector2(-1635, 70)
 
 [node name="MapLayout" type="Node2D" parent="Zones/SunshoreBeach"]
 
@@ -183,129 +183,129 @@ climb_height = 70.0
 [node name="Props" type="Node2D" parent="Zones/SunshoreBeach/MapLayout"]
 
 [node name="Palm_StartWest" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
-position = Vector2(-1660, 140)
+position = Vector2(-1670, 140)
 prop_kind = 10
-prop_scale = 2.0
+prop_scale = 2.4
 
 [node name="Flora_StartWest" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-1615, 140)
 prop_kind = 19
-prop_scale = 1.35
+prop_scale = 1.45
 
 [node name="Surfboard_Start" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-1505, 140)
 prop_kind = 15
-prop_scale = 1.45
+prop_scale = 1.3
 
 [node name="Umbrella_Start" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-1345, 140)
 prop_kind = 11
-prop_scale = 1.6
+prop_scale = 1.75
 
 [node name="Signpost_Start" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-1175, 140)
 prop_kind = 14
-prop_scale = 1.35
+prop_scale = 1.18
 
 [node name="Palm_Roger" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-990, 140)
 prop_kind = 10
-prop_scale = 1.9
+prop_scale = 1.85
 flip_h = true
 
 [node name="Tiki_Roger" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-930, 140)
 prop_kind = 12
-prop_scale = 1.5
+prop_scale = 1.25
 
 [node name="Palm_AmherstLookout" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-845, -88)
 prop_kind = 10
-prop_scale = 1.75
+prop_scale = 1.38
 flip_h = true
 
 [node name="Flora_AmherstLookout" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-750, -88)
 prop_kind = 19
-prop_scale = 1.25
+prop_scale = 0.92
 
 [node name="Palm_AmherstWest" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-700, 176)
 prop_kind = 10
-prop_scale = 1.9
+prop_scale = 2.25
 
 [node name="Shells_AmherstWest" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-575, 176)
 prop_kind = 16
-prop_scale = 1.4
+prop_scale = 1.25
 
 [node name="Stall_MiraMarket" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-440, 176)
 prop_kind = 17
-prop_scale = 1.55
+prop_scale = 1.72
 
 [node name="Crates_AmherstPlaza" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-335, 176)
 prop_kind = 18
-prop_scale = 1.3
+prop_scale = 1.18
 
 [node name="Palm_AmherstEast" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-215, 176)
 prop_kind = 10
-prop_scale = 1.85
+prop_scale = 1.62
 flip_h = true
 
 [node name="Umbrella_Boardwalk" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-360, 20)
 prop_kind = 11
-prop_scale = 1.55
+prop_scale = 1.48
 
 [node name="Tiki_Boardwalk" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-560, 20)
 prop_kind = 12
-prop_scale = 1.45
+prop_scale = 1.12
 
 [node name="Crates_Boardwalk" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-290, 20)
 prop_kind = 18
-prop_scale = 1.25
+prop_scale = 0.96
 flip_h = true
 
 [node name="Signpost_MaiCamp" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(130, 140)
 prop_kind = 14
-prop_scale = 1.35
+prop_scale = 1.24
 
 [node name="Tiki_MaiOverlook" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(145, 48)
 prop_kind = 12
-prop_scale = 1.45
+prop_scale = 1.32
 
 [node name="Palm_TidepoolWest" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(215, 140)
 prop_kind = 10
-prop_scale = 1.8
+prop_scale = 2.08
 
 [node name="Shells_Tidepool" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(360, 140)
 prop_kind = 16
-prop_scale = 1.35
+prop_scale = 0.92
 
 [node name="Flora_SnailDune" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(460, 44)
 prop_kind = 19
-prop_scale = 1.25
+prop_scale = 1.05
 
 [node name="Palm_MidShore" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(675, 140)
 prop_kind = 10
-prop_scale = 1.9
+prop_scale = 2.32
 flip_h = true
 
 [node name="Flora_HighReef" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(640, -64)
 prop_kind = 19
-prop_scale = 1.25
+prop_scale = 0.85
 
 [node name="Shells_CrabCove" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(910, 140)
@@ -316,94 +316,94 @@ flip_h = true
 [node name="Flora_CrabReef" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1010, 36)
 prop_kind = 19
-prop_scale = 1.25
+prop_scale = 1.22
 
 [node name="Signpost_Harbor" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1265, 140)
 prop_kind = 14
-prop_scale = 1.35
+prop_scale = 1.15
 
 [node name="Palm_Harbor" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1310, 140)
 prop_kind = 10
-prop_scale = 1.95
+prop_scale = 1.52
 
 [node name="Crates_HarborPier" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1465, 140)
 prop_kind = 18
-prop_scale = 1.35
+prop_scale = 1.38
 
 [node name="Tiki_HarborLeft" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1525, 140)
 prop_kind = 12
-prop_scale = 1.55
+prop_scale = 1.45
 
 [node name="Umbrella_HarborWatch" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1445, 36)
 prop_kind = 11
-prop_scale = 1.55
+prop_scale = 1.38
 
 [node name="Flora_HarborEast" parent="Zones/SunshoreBeach/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1675, 140)
 prop_kind = 19
-prop_scale = 1.35
+prop_scale = 1.58
 
 [node name="NPCs" type="Node2D" parent="Zones/SunshoreBeach/MapLayout"]
 
-[node name="NPC_Sera" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
+[node name="NPC_Lumi" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
 position = Vector2(-1420, 140)
-npc_id = "sera"
-npc_name = "Sera"
-npc_title = "Sunshore Guide"
-sprite_sheet_path = "res://sprites/npcs/npc_sera.png"
+npc_id = "lumi"
+npc_name = "Lumi"
+npc_title = "Shoreline Guide"
+sprite_sheet_path = "res://sprites/npcs/npc_lumi.png"
 flip_h = true
 
-[node name="NPC_Roger" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
+[node name="NPC_Pip" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
 position = Vector2(-1050, 140)
-npc_id = "roger"
-npc_name = "Roger"
-npc_title = "First Aid Tutor"
-sprite_sheet_path = "res://sprites/npcs/npc_roger.png"
+npc_id = "pip"
+npc_name = "Pip"
+npc_title = "First Aide Tutor"
+sprite_sheet_path = "res://sprites/npcs/npc_pip.png"
 flip_h = true
 
-[node name="NPC_Bram" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
+[node name="NPC_Garrick" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
 position = Vector2(-470, 20)
-npc_id = "bram"
-npc_name = "Master Bram"
-npc_title = "Amherst Armorer"
-sprite_sheet_path = "res://sprites/npcs/npc_bram.png"
+npc_id = "garrick"
+npc_name = "Garrick"
+npc_title = "Boardwalk Armorer"
+sprite_sheet_path = "res://sprites/npcs/npc_garrick.png"
 
-[node name="NPC_Mira" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
+[node name="NPC_Tilly" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
 position = Vector2(-440, 176)
-npc_id = "mira"
-npc_name = "Merchant Mira"
+npc_id = "tilly"
+npc_name = "Merchant Tilly"
 npc_title = "Dynamic Blit Shop"
-sprite_sheet_path = "res://sprites/npcs/npc_mira.png"
+sprite_sheet_path = "res://sprites/npcs/npc_tilly.png"
 is_vendor = true
 
-[node name="NPC_Mai" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
+[node name="NPC_Kori" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
 position = Vector2(74, 140)
-npc_id = "mai"
-npc_name = "Mai"
-npc_title = "Combat Trainer"
-sprite_sheet_path = "res://sprites/npcs/npc_mai.png"
+npc_id = "kori"
+npc_name = "Kori"
+npc_title = "Tidepool Trainer"
+sprite_sheet_path = "res://sprites/npcs/npc_kori.png"
 flip_h = true
 
-[node name="NPC_Shanks" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
+[node name="NPC_Brine" parent="Zones/SunshoreBeach/MapLayout/NPCs" instance=ExtResource("5_npc")]
 position = Vector2(1380, 140)
-npc_id = "shanks"
-npc_name = "Captain Shanks"
-npc_title = "Southperry Harbor"
-sprite_sheet_path = "res://sprites/npcs/npc_shanks.png"
+npc_id = "brine"
+npc_name = "Capt. Brine"
+npc_title = "Harbor Master"
+sprite_sheet_path = "res://sprites/npcs/npc_brine.png"
 flip_h = true
 
 [node name="Portals" type="Node2D" parent="Zones/SunshoreBeach/MapLayout"]
 
 [node name="Portal_ToPayon" parent="Zones/SunshoreBeach/MapLayout/Portals" instance=ExtResource("6_portal")]
 position = Vector2(1600, 140)
-portal_label = "Sail to Payon Ant Tunnel I"
-target_zone_name = "PayonAntTunnel"
-target_spawn_pos = Vector2(3960, 70)
+portal_label = "Sail to Port Breeze (Victoria Island)"
+target_zone_name = "PortBreeze"
+target_spawn_pos = Vector2(9020, 70)
 is_exit_portal = true
 
 [node name="PayonAntTunnel" type="Node2D" parent="Zones"]
@@ -716,58 +716,58 @@ prop_scale = 1.4
 [node name="Mushrooms_1" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-600, 176)
 prop_kind = 6
-prop_scale = 1.4
+prop_scale = 1.55
 
 [node name="Mushrooms_2" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(190, 212)
 prop_kind = 6
-prop_scale = 1.5
+prop_scale = 1.85
 
 [node name="Mushrooms_3" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-780, 16)
 prop_kind = 6
-prop_scale = 1.35
+prop_scale = 1.05
 
 [node name="Mushrooms_4" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(400, -125)
 prop_kind = 6
-prop_scale = 1.4
+prop_scale = 1.32
 
 [node name="Mushrooms_5" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1015, -52)
 prop_kind = 6
-prop_scale = 1.3
+prop_scale = 0.92
 
 [node name="Boulder_1" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(-240, 176)
 prop_kind = 8
-prop_scale = 1.45
+prop_scale = 1.75
 
 [node name="Boulder_2" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(560, 176)
 prop_kind = 8
-prop_scale = 1.4
+prop_scale = 1.15
 flip_h = true
 
 [node name="Boulder_3" parent="Zones/PayonAntTunnel/MapLayout/Props" instance=ExtResource("4_prop")]
 position = Vector2(1140, 140)
 prop_kind = 8
-prop_scale = 1.5
+prop_scale = 2.05
 
 [node name="Portals" type="Node2D" parent="Zones/PayonAntTunnel/MapLayout"]
 
 [node name="Portal_ToBeach" parent="Zones/PayonAntTunnel/MapLayout/Portals" instance=ExtResource("6_portal")]
 position = Vector2(-1095, 140)
-portal_label = "Return to Sunshore Island"
-target_zone_name = "SunshoreBeach"
-target_spawn_pos = Vector2(1500, 70)
+portal_label = "Return to Deephollow Sanctuary"
+target_zone_name = "Deephollow"
+target_spawn_pos = Vector2(70940, 70)
 is_exit_portal = false
 
 [node name="Portal_EastShrine" parent="Zones/PayonAntTunnel/MapLayout/Portals" instance=ExtResource("6_portal")]
 position = Vector2(1110, -225)
-portal_label = "Return to Sunshore Island"
-target_zone_name = "SunshoreBeach"
-target_spawn_pos = Vector2(1500, 70)
+portal_label = "Warp to Port Breeze Harbor"
+target_zone_name = "PortBreeze"
+target_spawn_pos = Vector2(9020, 70)
 is_exit_portal = true
 
 [node name="ServerCamera" type="Camera2D" parent="." unique_id=282656258]
@@ -785,7 +785,7 @@ spawn_path = NodePath("../Players")
 z_index = 9
 
 [node name="EnemySpawner" type="MultiplayerSpawner" parent="." unique_id=431698928]
-_spawnable_scenes = PackedStringArray("uid://hygw2d68dbcm", "res://scenes/ant_egg.tscn", "res://scenes/mobs/snail.tscn", "res://scenes/mobs/clam.tscn", "res://scenes/mobs/oyster.tscn", "res://scenes/mobs/hermit_crab.tscn", "res://scenes/mobs/crab.tscn")
+_spawnable_scenes = PackedStringArray("uid://hygw2d68dbcm", "res://scenes/ant_egg.tscn", "res://scenes/mobs/snail.tscn", "res://scenes/mobs/clam.tscn", "res://scenes/mobs/oyster.tscn", "res://scenes/mobs/hermit_crab.tscn", "res://scenes/mobs/crab.tscn", "res://scenes/mobs/slime.tscn", "res://scenes/mobs/shroom.tscn", "res://scenes/mobs/stump.tscn", "res://scenes/mobs/boar.tscn", "res://scenes/mobs/octo.tscn")
 spawn_path = NodePath("../Enemies")
 
 [node name="LootDrops" type="Node2D" parent="."]

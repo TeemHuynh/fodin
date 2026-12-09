@@ -209,7 +209,7 @@ func take_damage(amount: int, is_crit: bool = false, attacker: Node = null) -> v
 
 	var final_dmg: int = maxi(1, amount - defense)
 	current_hp = maxi(0, current_hp - final_dmg)
-	_show_damage_effect.rpc(final_dmg, is_crit)
+	_show_damage_effect.rpc(final_dmg, is_crit, current_hp <= 0)
 
 	if is_instance_valid(attacker) and attacker is Node2D:
 		_aggro_target = attacker
@@ -249,6 +249,7 @@ func _drop_loot() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _show_dodge_effect() -> void:
+	SoundManager.play("dodge_miss", -3.0, 0.06)
 	var label := Label.new()
 	label.text = "MISS!"
 	label.add_theme_font_size_override("font_size", 18)
@@ -268,8 +269,11 @@ func _show_dodge_effect() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_damage_effect(amount: int, is_crit: bool) -> void:
+func _show_damage_effect(amount: int, is_crit: bool, was_killed: bool = false) -> void:
 	_spawn_damage_number(amount, is_crit)
+	SoundManager.play("crit" if is_crit else "hit", -1.0, 0.06)
+	if was_killed:
+		SoundManager.play("mob_defeat", -1.0, 0.05)
 
 	if sprite:
 		_is_hurt_anim = true

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_sunshore_cap.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/armor/wear_sunshore_cap.png" id="3_wear"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "sunshore_cap"
+armor_name = "Sunshore Cap"
+slot_type = "hat"
+description = "A breezy pastel-blue explorer cap worn by Sunshore Island Novices."
+icon = ExtResource("2_icon")
+wear_texture = ExtResource("3_wear")
+wear_offset = Vector2(1, 2.8)
+defense = 1
+bonus_luk = 1
+intrinsic_value = 60

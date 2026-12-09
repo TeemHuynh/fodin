@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_island_trousers.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "island_trousers"
+armor_name = "Island Trousers"
+slot_type = "bottom"
+description = "Warm sandy-khaki explorer trousers tailored for desert and cavern treks."
+icon = ExtResource("2_icon")
+primary_color = Color(0.89, 0.75, 0.5, 1)
+shadow_color = Color(0.69, 0.53, 0.32, 1)
+defense = 3
+bonus_dex = 1
+intrinsic_value = 120

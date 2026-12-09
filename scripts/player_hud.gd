@@ -1,10 +1,11 @@
 extends CanvasLayer
 
 const MINIMAP_CANVAS_SCRIPT = preload("res://scripts/minimap_canvas.gd")
+const WORLD_MAP_CANVAS_SCRIPT = preload("res://scripts/world_map_canvas.gd")
 const ICON_BLIT = preload("res://sprites/items/icon_blit.png")
 const ICON_FIRST_AID = preload("res://sprites/items/icon_first_aid.png")
 const ICON_MANA_CONVERT = preload("res://sprites/items/icon_mana_convert.png")
-const MIRA_SHEET = preload("res://sprites/npcs/npc_mira.png")
+const TILLY_SHEET = preload("res://sprites/npcs/npc_tilly.png")
 
 var _level_label: Label
 var _weapon_hud_icon: TextureRect
@@ -19,6 +20,7 @@ var _hud_first_aid_btn: Button
 var _hud_mana_convert_btn: Button
 
 var _map_btn: Button
+var _worldmap_btn: Button
 var _quest_btn: Button
 var _stats_btn: Button
 var _skills_btn: Button
@@ -33,6 +35,11 @@ var _minimap_region_lbl: Label
 var _minimap_name_lbl: Label
 var _minimap_canvas: Control
 var _minimap_mode: int = 0  # 0 = Full, 1 = Compact Header, 2 = Hidden
+
+var _worldmap_window: PanelContainer
+var _worldmap_canvas: Control
+var _worldmap_info_lbl: Label
+var _worldmap_route_lbl: Label
 
 var _quest_window: PanelContainer
 var _quest_list_box: VBoxContainer
@@ -59,7 +66,7 @@ var _shop_left_list: VBoxContainer
 var _shop_right_tab_btns: Array[Button] = []
 var _shop_right_tab: int = 2          # 0 = Equip, 1 = Use, 2 = Etc (default Etc so loot is immediate!)
 var _shop_right_list: VBoxContainer
-var _active_vendor_id: String = "mira"
+var _active_vendor_id: String = "tilly"
 var _shop_buy_qtys: Dictionary = {}   # item_id -> exact qty chosen in SpinBox
 var _shop_sell_qtys: Dictionary = {}  # slot_idx -> exact qty chosen in SpinBox
 var _shop_timer_accum: float = 0.0
@@ -115,6 +122,7 @@ var _equip_shield_icon: TextureRect
 var _equip_shield_name: Label
 var _equip_shield_sub: Label
 var _unequip_shield_btn: Button
+var _armor_slot_ui: Dictionary = {}  # slot_key -> {"icon": TextureRect, "name": Label, "btn": Button}
 
 var _stats_dmg_lbl: Label
 var _stats_spd_lbl: Label
@@ -145,6 +153,7 @@ func _ready() -> void:
 
 	_build_hud()
 	_build_minimap_window()
+	_build_worldmap_window()
 	_build_quest_window()
 	_build_dialogue_window()
 	_build_skills_window()
@@ -157,6 +166,11 @@ func _ready() -> void:
 	player.stats_changed.connect(_on_stats_changed)
 	player.weapon_changed.connect(_on_gear_changed)
 	player.shield_changed.connect(_on_gear_changed)
+	if player.has_signal("armor_changed"):
+		player.armor_changed.connect(func():
+			_refresh_equipment_window()
+			_refresh_stats_window()
+		)
 	player.inventory_changed.connect(_on_inventory_changed)
 	if player.has_signal("quests_changed"):
 		player.quests_changed.connect(_on_quests_changed)
@@ -213,6 +227,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
+	if event.is_action_pressed("toggle_worldmap"):
+		_toggle_window(_worldmap_window)
+		get_viewport().set_input_as_handled()
+		return
+
 	if event.is_action_pressed("toggle_quests"):
 		_toggle_window(_quest_window)
 		get_viewport().set_input_as_handled()
@@ -257,7 +276,7 @@ func _input(event: InputEvent) -> void:
 func _build_hud() -> void:
 	var top_btns := HBoxContainer.new()
 	top_btns.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_btns.offset_left = -740.0
+	top_btns.offset_left = -840.0
 	top_btns.offset_top = 12.0
 	top_btns.offset_right = -12.0
 	top_btns.offset_bottom = 42.0
@@ -270,6 +289,12 @@ func _build_hud() -> void:
 	_map_btn.focus_mode = Control.FOCUS_NONE
 	_map_btn.pressed.connect(_cycle_minimap_mode)
 	top_btns.add_child(_map_btn)
+
+	_worldmap_btn = Button.new()
+	_worldmap_btn.text = "World (W)"
+	_worldmap_btn.focus_mode = Control.FOCUS_NONE
+	_worldmap_btn.pressed.connect(func(): _toggle_window(_worldmap_window))
+	top_btns.add_child(_worldmap_btn)
 
 	_quest_btn = Button.new()
 	_quest_btn.text = "Quests (Q)"
@@ -302,14 +327,14 @@ func _build_hud() -> void:
 	top_btns.add_child(_inv_btn)
 
 	var keys_btn := Button.new()
-	keys_btn.text = "Keys (Esc)"
+	keys_btn.text = "Settings (Esc)"
 	keys_btn.focus_mode = Control.FOCUS_NONE
 	keys_btn.pressed.connect(_toggle_keybind_menu)
 	top_btns.add_child(keys_btn)
 
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.offset_top = -66.0
+	panel.offset_top = -72.0
 	add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -364,7 +389,7 @@ func _build_hud() -> void:
 	_mp_bar.add_child(_mp_text)
 
 	_hud_first_aid_btn = Button.new()
-	_hud_first_aid_btn.text = "[1] First Aid"
+	_hud_first_aid_btn.text = "[1] First Aide"
 	_hud_first_aid_btn.icon = ICON_FIRST_AID
 	_hud_first_aid_btn.expand_icon = false
 	_hud_first_aid_btn.focus_mode = Control.FOCUS_NONE
@@ -376,7 +401,7 @@ func _build_hud() -> void:
 	top_row.add_child(_hud_first_aid_btn)
 
 	_hud_mana_convert_btn = Button.new()
-	_hud_mana_convert_btn.text = "[2] Mana Convert"
+	_hud_mana_convert_btn.text = "[2] MP Aide"
 	_hud_mana_convert_btn.icon = ICON_MANA_CONVERT
 	_hud_mana_convert_btn.expand_icon = false
 	_hud_mana_convert_btn.focus_mode = Control.FOCUS_NONE
@@ -405,10 +430,10 @@ func _create_draggable_window(title_text: String, win_size: Vector2, initial_pos
 	panel.visible = false
 
 	var frame_sb := StyleBoxFlat.new()
-	frame_sb.bg_color = Color(0.10, 0.11, 0.15, 0.96)
-	frame_sb.border_color = Color(0.36, 0.42, 0.56, 1.0)
+	frame_sb.bg_color = Color(0.10, 0.14, 0.22, 0.95)
+	frame_sb.border_color = Color(0.52, 0.78, 0.96, 1.0)
 	frame_sb.set_border_width_all(2)
-	frame_sb.set_corner_radius_all(6)
+	frame_sb.set_corner_radius_all(8)
 	panel.add_theme_stylebox_override("panel", frame_sb)
 
 	panel.gui_input.connect(func(ev: InputEvent) -> void:
@@ -501,11 +526,14 @@ func _toggle_window(win: PanelContainer) -> void:
 		return
 	win.visible = not win.visible
 	if win.visible:
+		SoundManager.play("ui_open", -4.0, 0.02)
 		_clamp_window_to_viewport(win)
 		win.move_to_front()
 		_refresh_all_windows()
-	elif _drag_window == win:
-		_drag_window = null
+	else:
+		SoundManager.play("ui_close", -5.0, 0.02)
+		if _drag_window == win:
+			_drag_window = null
 
 
 func _clamp_window_to_viewport(win: PanelContainer) -> void:
@@ -603,6 +631,15 @@ func _build_minimap_window() -> void:
 	_minimap_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.78))
 	_minimap_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_col.add_child(_minimap_name_lbl)
+
+	var world_mini_btn := Button.new()
+	world_mini_btn.text = "W"
+	world_mini_btn.tooltip_text = "Open Continent World Map (W)"
+	world_mini_btn.custom_minimum_size = Vector2(22, 20)
+	world_mini_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	world_mini_btn.focus_mode = Control.FOCUS_NONE
+	world_mini_btn.pressed.connect(func(): _toggle_window(_worldmap_window))
+	header.add_child(world_mini_btn)
 
 	_minimap_collapse_btn = Button.new()
 	_minimap_collapse_btn.text = "-"
@@ -845,7 +882,7 @@ func _build_stats_window() -> void:
 # --- 2. MOVEABLE EQUIPMENT WINDOW ---
 
 func _build_equipment_window() -> void:
-	var win := _create_draggable_window("Equipment", Vector2(360, 425), Vector2(352, 64))
+	var win := _create_draggable_window("Equipment", Vector2(396, 560), Vector2(352, 64))
 	_equip_window = win["panel"]
 	var vbox: VBoxContainer = win["content"]
 
@@ -941,32 +978,77 @@ func _build_equipment_window() -> void:
 	_unequip_shield_btn.pressed.connect(_on_unequip_shield_pressed)
 	sh_row.add_child(_unequip_shield_btn)
 
-	# Future armor slots
+	# MapleStory-style Clothing & Armor Slots (unequipped = All-White Pajamas!)
 	var gear_grid := GridContainer.new()
 	gear_grid.columns = 2
-	gear_grid.add_theme_constant_override("h_separation", 8)
+	gear_grid.add_theme_constant_override("h_separation", 6)
 	gear_grid.add_theme_constant_override("v_separation", 6)
 	vbox.add_child(gear_grid)
 
-	for slot_name in ["Head", "Body", "Legs", "Shoes"]:
+	_armor_slot_ui.clear()
+	var slot_defs: Array = [
+		["hat", "Hat"],
+		["cape", "Cape"],
+		["top", "Top"],
+		["overall", "Overall"],
+		["bottom", "Bottom"],
+		["gloves", "Gloves"],
+		["shoes", "Shoes"],
+	]
+	for sd in slot_defs:
+		var skey: String = sd[0]
+		var sdisp: String = sd[1]
 		var slot_card := _make_card_panel()
 		slot_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gear_grid.add_child(slot_card)
 
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
 		slot_card.add_child(row)
 
-		var lbl := Label.new()
-		lbl.text = slot_name
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 12)
-		row.add_child(lbl)
+		var ic_frame := _make_slot_frame(Vector2(30, 30))
+		row.add_child(ic_frame)
 
-		var empty_lbl := Label.new()
-		empty_lbl.text = "Empty"
-		empty_lbl.add_theme_font_size_override("font_size", 11)
-		empty_lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
-		row.add_child(empty_lbl)
+		var ic := TextureRect.new()
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic_frame.add_child(ic)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 0)
+		row.add_child(info)
+
+		var tag := Label.new()
+		tag.text = sdisp.to_upper()
+		tag.add_theme_font_size_override("font_size", 9)
+		tag.add_theme_color_override("font_color", Color(0.64, 0.78, 0.94))
+		info.add_child(tag)
+
+		var nm := Label.new()
+		nm.text = "None"
+		nm.clip_text = true
+		nm.add_theme_font_size_override("font_size", 11)
+		info.add_child(nm)
+
+		var ubtn := Button.new()
+		ubtn.text = "×"
+		ubtn.tooltip_text = "Unequip %s" % sdisp
+		ubtn.custom_minimum_size = Vector2(24, 24)
+		ubtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ubtn.focus_mode = Control.FOCUS_NONE
+		ubtn.disabled = true
+		ubtn.pressed.connect(func():
+			var pl := get_parent()
+			if pl and pl.has_method("unequip_armor"):
+				SoundManager.play("unequip", -2.0, 0.04)
+				pl.unequip_armor(skey)
+		)
+		row.add_child(ubtn)
+
+		_armor_slot_ui[skey] = {"icon": ic, "name": nm, "btn": ubtn}
 
 	# Live combat stats card
 	var stats_card := _make_card_panel()
@@ -1182,14 +1264,92 @@ func _build_inventory_window() -> void:
 
 # --- 4. MOVEABLE KEY SETTINGS WINDOW ---
 
+const DISPLAY_CFG_PATH: String = "user://display_settings.cfg"
+const RESOLUTION_PRESETS: Array = [
+	{"label": "Default (1152x648)", "size": Vector2i(1152, 648), "zoom": 1.0},
+	{"label": "HD (1280x720)", "size": Vector2i(1280, 720), "zoom": 1.08},
+	{"label": "HD+ (1600x900)", "size": Vector2i(1600, 900), "zoom": 1.25},
+	{"label": "Full HD (1920x1080)", "size": Vector2i(1920, 1080), "zoom": 1.40},
+]
+var _res_option: OptionButton = null
+var _fullscreen_check: CheckButton = null
+
+
 func _build_keybind_window() -> void:
-	var win := _create_draggable_window("Key Settings", Vector2(350, 390), Vector2(400, 100))
+	var win := _create_draggable_window("Game Settings & Keys", Vector2(390, 500), Vector2(380, 64))
 	_keybind_window = win["panel"]
 	var vbox: VBoxContainer = win["content"]
 
+	# --- DISPLAY & RESOLUTION SCALING CARD ---
+	var disp_card := _make_card_panel()
+	vbox.add_child(disp_card)
+	var dbox := VBoxContainer.new()
+	dbox.add_theme_constant_override("separation", 6)
+	disp_card.add_child(dbox)
+
+	var disp_hdr := Label.new()
+	disp_hdr.text = "DISPLAY & RESOLUTION"
+	disp_hdr.add_theme_font_size_override("font_size", 11)
+	disp_hdr.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
+	dbox.add_child(disp_hdr)
+
+	var res_row := HBoxContainer.new()
+	res_row.add_theme_constant_override("separation", 8)
+	dbox.add_child(res_row)
+
+	var res_lbl := Label.new()
+	res_lbl.text = "Resolution"
+	res_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	res_row.add_child(res_lbl)
+
+	_res_option = OptionButton.new()
+	_res_option.custom_minimum_size = Vector2(185, 0)
+	_res_option.focus_mode = Control.FOCUS_NONE
+	for p_item in RESOLUTION_PRESETS:
+		_res_option.add_item(str(p_item["label"]))
+	_res_option.item_selected.connect(func(idx: int):
+		SoundManager.play("ui_click", -4.0, 0.03)
+		_apply_display_settings(idx, _fullscreen_check.button_pressed if _fullscreen_check else false, true)
+	)
+	res_row.add_child(_res_option)
+
+	var fs_row := HBoxContainer.new()
+	dbox.add_child(fs_row)
+
+	var fs_lbl := Label.new()
+	fs_lbl.text = "Fullscreen Mode"
+	fs_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fs_row.add_child(fs_lbl)
+
+	_fullscreen_check = CheckButton.new()
+	_fullscreen_check.focus_mode = Control.FOCUS_NONE
+	_fullscreen_check.toggled.connect(func(on: bool):
+		SoundManager.play("ui_click", -4.0, 0.03)
+		var ridx: int = _res_option.selected if _res_option else 0
+		_apply_display_settings(ridx, on, true)
+	)
+	fs_row.add_child(_fullscreen_check)
+
+	# --- KEYBINDS ---
+	var kb_hdr := Label.new()
+	kb_hdr.text = "KEYBINDS"
+	kb_hdr.add_theme_font_size_override("font_size", 11)
+	kb_hdr.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
+	vbox.add_child(kb_hdr)
+
+	var kb_scroll := ScrollContainer.new()
+	kb_scroll.custom_minimum_size = Vector2(0, 250)
+	kb_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(kb_scroll)
+
+	var kb_list := VBoxContainer.new()
+	kb_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kb_list.add_theme_constant_override("separation", 4)
+	kb_scroll.add_child(kb_list)
+
 	for action in KeybindManager.DEFAULT_BINDS.keys():
 		var row := HBoxContainer.new()
-		vbox.add_child(row)
+		kb_list.add_child(row)
 
 		var lbl := Label.new()
 		lbl.text = KeybindManager.ACTION_LABELS.get(action, action)
@@ -1208,7 +1368,7 @@ func _build_keybind_window() -> void:
 	vbox.add_child(bottom_row)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "Reset Defaults"
+	reset_btn.text = "Reset Keys"
 	reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reset_btn.focus_mode = Control.FOCUS_NONE
 	reset_btn.pressed.connect(_on_reset_pressed)
@@ -1221,7 +1381,56 @@ func _build_keybind_window() -> void:
 	close_btn.pressed.connect(_toggle_keybind_menu)
 	bottom_row.add_child(close_btn)
 
+	_load_display_settings()
 	_refresh_keybind_buttons()
+
+
+func _load_display_settings() -> void:
+	var cfg := ConfigFile.new()
+	var ridx: int = 0
+	var is_fs: bool = false
+	if cfg.load(DISPLAY_CFG_PATH) == OK:
+		ridx = clampi(int(cfg.get_value("display", "resolution_index", 0)), 0, RESOLUTION_PRESETS.size() - 1)
+		is_fs = bool(cfg.get_value("display", "fullscreen", false))
+	if _res_option:
+		_res_option.select(ridx)
+	if _fullscreen_check:
+		_fullscreen_check.set_pressed_no_signal(is_fs)
+	if ridx != 0 or is_fs:
+		_apply_display_settings(ridx, is_fs, false)
+
+
+func _apply_display_settings(res_idx: int, fullscreen: bool, save_to_disk: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var idx: int = clampi(res_idx, 0, RESOLUTION_PRESETS.size() - 1)
+	var preset: Dictionary = RESOLUTION_PRESETS[idx]
+	var target_size: Vector2i = preset["size"]
+	var target_zoom: float = float(preset["zoom"])
+
+	var root_win := get_tree().root
+	if root_win:
+		root_win.content_scale_size = target_size
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_size(target_size)
+		var scr: int = DisplayServer.window_get_current_screen()
+		var scr_pos: Vector2i = DisplayServer.screen_get_position(scr)
+		var scr_sz: Vector2i = DisplayServer.screen_get_size(scr)
+		DisplayServer.window_set_position(scr_pos + (scr_sz - target_size) / 2)
+
+	var p := get_parent()
+	if p and p.get("camera") is Camera2D:
+		var cam: Camera2D = p.get("camera")
+		cam.zoom = Vector2(target_zoom, target_zoom)
+
+	if save_to_disk:
+		var cfg := ConfigFile.new()
+		cfg.set_value("display", "resolution_index", idx)
+		cfg.set_value("display", "fullscreen", fullscreen)
+		cfg.save(DISPLAY_CFG_PATH)
 
 
 func _toggle_keybind_menu() -> void:
@@ -1248,6 +1457,8 @@ func _refresh_top_button_labels() -> void:
 	var sp: int = p.skill_points if p else 0
 	if _map_btn:
 		_map_btn.text = "Map (%s)" % KeybindManager.get_key_name("toggle_minimap")
+	if _worldmap_btn:
+		_worldmap_btn.text = "World (%s)" % KeybindManager.get_key_name("toggle_worldmap")
 	if _quest_btn:
 		_quest_btn.text = "Quests (%s)" % KeybindManager.get_key_name("toggle_quests")
 	if _stats_btn:
@@ -1257,9 +1468,9 @@ func _refresh_top_button_labels() -> void:
 		var k_sk: String = KeybindManager.get_key_name("toggle_skills")
 		_skills_btn.text = ("Skills (%s) [+%d]" % [k_sk, sp]) if sp > 0 else ("Skills (%s)" % k_sk)
 	if _hud_first_aid_btn:
-		_hud_first_aid_btn.text = "[%s] First Aid" % KeybindManager.get_key_name("skill_first_aid")
+		_hud_first_aid_btn.text = "[%s] First Aide" % KeybindManager.get_key_name("skill_first_aid")
 	if _hud_mana_convert_btn:
-		_hud_mana_convert_btn.text = "[%s] Mana Convert" % KeybindManager.get_key_name("skill_mana_convert")
+		_hud_mana_convert_btn.text = "[%s] MP Aide" % KeybindManager.get_key_name("skill_mana_convert")
 	if _equip_btn:
 		_equip_btn.text = "Equip (%s)" % KeybindManager.get_key_name("toggle_equipment")
 	if _inv_btn:
@@ -1310,8 +1521,13 @@ func _on_unequip_shield_pressed() -> void:
 
 
 func _on_inv_slot_pressed(local_idx: int) -> void:
+	_on_inv_slot_click_sfx()
 	_selected_inv_slot = _inv_active_tab * 24 + local_idx
 	_refresh_inventory_window()
+
+
+func _on_inv_slot_click_sfx() -> void:
+	SoundManager.play("ui_click", -6.0, 0.04)
 
 
 func _on_inv_slot_gui_input(event: InputEvent, local_idx: int) -> void:
@@ -1352,6 +1568,7 @@ func _on_inv_equip_pressed() -> void:
 			_refresh_all_windows()
 	elif player.has_method("equip_from_inventory"):
 		if player.equip_from_inventory(_selected_inv_slot):
+			SoundManager.play("equip", -2.0, 0.04)
 			_refresh_all_windows()
 
 
@@ -1436,6 +1653,39 @@ func _refresh_equipment_window() -> void:
 		_equip_shield_sub.text = "Blocked by 2H weapon" if weapon.is_two_handed else "Pairs with 1H weapons"
 		_unequip_shield_btn.disabled = true
 
+	var armor_dict: Dictionary = p.equipped_armor if p.get("equipped_armor") is Dictionary else {}
+	var has_overall: bool = armor_dict.get("overall") is ArmorData
+	for skey in _armor_slot_ui.keys():
+		var ui: Dictionary = _armor_slot_ui[skey]
+		var ic: TextureRect = ui["icon"]
+		var nm: Label = ui["name"]
+		var ubtn: Button = ui["btn"]
+		var piece = armor_dict.get(skey, null)
+		if piece is ArmorData:
+			var ar := piece as ArmorData
+			ic.texture = ar.icon
+			nm.text = ar.armor_name
+			nm.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+			ubtn.disabled = false
+		else:
+			ic.texture = null
+			if has_overall and (skey == "top" or skey == "bottom"):
+				nm.text = "(Overall)"
+				nm.add_theme_color_override("font_color", Color(0.62, 0.72, 0.88))
+			elif skey == "top":
+				nm.text = "Tank Top"
+				nm.add_theme_color_override("font_color", Color(0.72, 0.78, 0.86))
+			elif skey == "bottom":
+				nm.text = "White Boxers"
+				nm.add_theme_color_override("font_color", Color(0.72, 0.78, 0.86))
+			elif skey == "shoes":
+				nm.text = "Barefoot"
+				nm.add_theme_color_override("font_color", Color(0.72, 0.78, 0.86))
+			else:
+				nm.text = "Empty"
+				nm.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
+			ubtn.disabled = true
+
 	var matk_total: int = p.get_total_magic_attack()
 	var matk_str: String = ("  |  MATK: %d" % matk_total) if matk_total > 0 else ""
 	_stats_dmg_lbl.text = "WATK: %d%s  |  Phys DMG: %d-%d%s" % [
@@ -1501,6 +1751,10 @@ func _refresh_inventory_window() -> void:
 			elif item is ShieldData:
 				icon_rect.texture = (item as ShieldData).icon
 				lbl.text = (item as ShieldData).shield_name
+				cnt_lbl.text = ""
+			elif item is ArmorData:
+				icon_rect.texture = (item as ArmorData).icon
+				lbl.text = (item as ArmorData).armor_name
 				cnt_lbl.text = ""
 			elif item is AmmoData:
 				icon_rect.texture = (item as AmmoData).icon
@@ -1570,6 +1824,24 @@ func _refresh_inventory_window() -> void:
 			_detail_name_lbl.text = "%s  [Shield]" % s.shield_name
 			_detail_desc_lbl.text = s.description
 			_detail_stats_lbl.text = "DEF +%d  |  Block 3%%-20%% (+i-frame)  |  Pairs with 1H" % s.defense
+			_inv_equip_btn.text = "Equip"
+			_inv_equip_btn.disabled = false
+		elif item is ArmorData:
+			var ar := item as ArmorData
+			_detail_name_lbl.text = "%s  [%s]" % [ar.armor_name, ar.slot_type.capitalize()]
+			_detail_desc_lbl.text = ar.description
+			var parts: Array[String] = []
+			if ar.defense > 0: parts.append("DEF +%d" % ar.defense)
+			if ar.bonus_hp > 0: parts.append("MaxHP +%d" % ar.bonus_hp)
+			if ar.bonus_mp > 0: parts.append("MaxMP +%d" % ar.bonus_mp)
+			if ar.bonus_atk > 0: parts.append("ATK +%d" % ar.bonus_atk)
+			if ar.bonus_str > 0: parts.append("STR +%d" % ar.bonus_str)
+			if ar.bonus_dex > 0: parts.append("DEX +%d" % ar.bonus_dex)
+			if ar.bonus_int > 0: parts.append("INT +%d" % ar.bonus_int)
+			if ar.bonus_luk > 0: parts.append("LUK +%d" % ar.bonus_luk)
+			if ar.bonus_agi > 0: parts.append("AGI +%d" % ar.bonus_agi)
+			if ar.bonus_vit > 0: parts.append("VIT +%d" % ar.bonus_vit)
+			_detail_stats_lbl.text = " | ".join(parts) if not parts.is_empty() else "Cosmetic Clothing"
 			_inv_equip_btn.text = "Equip"
 			_inv_equip_btn.disabled = false
 		elif item is AmmoData:
@@ -1709,6 +1981,59 @@ func _refresh() -> void:
 
 # --- 5. MOVEABLE QUEST TRACKER WINDOW ---
 
+func _build_worldmap_window() -> void:
+	var win := _create_draggable_window("World Map — Sunshore & Victoria Island", Vector2(716, 486), Vector2(218, 56))
+	_worldmap_window = win["panel"]
+	var vbox: VBoxContainer = win["content"]
+	vbox.add_theme_constant_override("separation", 6)
+
+	_worldmap_canvas = Control.new()
+	_worldmap_canvas.set_script(WORLD_MAP_CANVAS_SCRIPT)
+	_worldmap_canvas.custom_minimum_size = Vector2(688, 344)
+	vbox.add_child(_worldmap_canvas)
+
+	var info_card := _make_card_panel()
+	vbox.add_child(info_card)
+	var info_v := VBoxContainer.new()
+	info_v.add_theme_constant_override("separation", 4)
+	info_card.add_child(info_v)
+
+	_worldmap_info_lbl = Label.new()
+	_worldmap_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_worldmap_info_lbl.add_theme_font_size_override("font_size", 11)
+	_worldmap_info_lbl.add_theme_color_override("font_color", Color(0.90, 0.94, 1.0))
+	info_v.add_child(_worldmap_info_lbl)
+
+	var route_row := HBoxContainer.new()
+	route_row.add_theme_constant_override("separation", 8)
+	info_v.add_child(route_row)
+
+	_worldmap_route_lbl = Label.new()
+	_worldmap_route_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_worldmap_route_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_worldmap_route_lbl.add_theme_font_size_override("font_size", 11)
+	_worldmap_route_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	route_row.add_child(_worldmap_route_lbl)
+
+	var clr_btn := Button.new()
+	clr_btn.text = "Clear Route"
+	clr_btn.focus_mode = Control.FOCUS_NONE
+	clr_btn.pressed.connect(func():
+		if _worldmap_canvas and _worldmap_canvas.has_method("clear_route"):
+			_worldmap_canvas.clear_route()
+	)
+	route_row.add_child(clr_btn)
+
+	_worldmap_canvas.zone_info_changed.connect(func(info_txt: String, route_txt: String):
+		if _worldmap_info_lbl:
+			_worldmap_info_lbl.text = info_txt
+		if _worldmap_route_lbl:
+			_worldmap_route_lbl.text = route_txt
+	)
+	_worldmap_canvas.setup(get_parent())
+	_worldmap_window.visible = false
+
+
 func _build_quest_window() -> void:
 	var win := _create_draggable_window("Quest Tracker", Vector2(276, 170), Vector2(860, 56))
 	_quest_window = win["panel"]
@@ -1718,8 +2043,8 @@ func _build_quest_window() -> void:
 	_quest_list_box.add_theme_constant_override("separation", 6)
 	vbox.add_child(_quest_list_box)
 
-	# Show Quest Tracker by default so new players see guided tutorial steps immediately!
-	_quest_window.visible = true
+	# Keep Quest Tracker closed on log-in; players can open it anytime with Q or the Quests button!
+	_quest_window.visible = false
 	call_deferred("_position_quest_tracker")
 
 
@@ -1763,19 +2088,19 @@ func _refresh_quest_window() -> void:
 			hint.text = "All Sunshore Island tutorial quests complete! Explore Payon Ant Tunnel I or revisit the beach anytime."
 			hint.add_theme_color_override("font_color", Color(0.55, 0.96, 0.62))
 		elif not completed.has("q1_movement"):
-			hint.text = "Walk to Sera nearby on the West Beach and press Up (or click her) to start your Sunshore Island tutorial!"
+			hint.text = "Walk to Lumi nearby on the West Beach and press Up (or click them) to start your Sunshore Island tutorial!"
 			hint.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
-		elif not completed.has("q2_roger_apple"):
-			hint.text = "Walk east along the beach and talk to Roger [Up] (yellow cap) to learn HP, MP, Potions & First Aid!"
+		elif not completed.has("q2_pip_lesson"):
+			hint.text = "Walk east along the beach and talk to Pip [Up] (yellow cap) to learn HP, MP, Potions & First Aide!"
 			hint.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
 		elif not completed.has("q3_gear_stats"):
-			hint.text = "Head east onto Amherst Boardwalk and talk to Master Bram [Up] to learn gear, Blits & stats!"
+			hint.text = "Head east onto Coral Boardwalk and talk to Garrick [Up] to learn clothes, gear, Blits & stats!"
 			hint.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
-		elif not completed.has("q4_mai_snails") or not completed.has("q5_mai_crabs"):
-			hint.text = "Head east to the Tidepool Shores and talk to Mai [Up] for Snail, Clam, Oyster & Crab combat training!"
+		elif not completed.has("q4_kori_snails") or not completed.has("q5_kori_crabs"):
+			hint.text = "Head east to the Tidepool Shores and talk to Kori [Up] for Snail, Clam, Oyster & Crab combat training!"
 			hint.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
 		else:
-			hint.text = "Head to Southperry Harbor Pier on the far east shore and talk to Captain Shanks [Up] to depart!"
+			hint.text = "Head to Suncrest Harbor Pier on the far east shore and talk to Capt. Brine [Up] to depart!"
 			hint.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
 		card.add_child(hint)
 		_quest_window.reset_size()
@@ -2130,7 +2455,7 @@ func _build_skills_window() -> void:
 	top_r.add_child(info_col)
 
 	var name_lbl := Label.new()
-	name_lbl.text = "First Aid"
+	name_lbl.text = "First Aide"
 	name_lbl.add_theme_font_size_override("font_size", 14)
 	name_lbl.add_theme_color_override("font_color", Color(0.58, 0.98, 0.66))
 	info_col.add_child(name_lbl)
@@ -2160,7 +2485,7 @@ func _build_skills_window() -> void:
 	sk_vbox.add_child(_fa_desc_lbl)
 
 	_fa_cast_btn = Button.new()
-	_fa_cast_btn.text = "Cast First Aid (1)"
+	_fa_cast_btn.text = "Cast First Aide (1)"
 	_fa_cast_btn.focus_mode = Control.FOCUS_NONE
 	_fa_cast_btn.pressed.connect(func():
 		var p := get_parent()
@@ -2198,7 +2523,7 @@ func _build_skills_window() -> void:
 	mc_top.add_child(mc_info)
 
 	var mc_name := Label.new()
-	mc_name.text = "Mana Convert"
+	mc_name.text = "MP Aide"
 	mc_name.add_theme_font_size_override("font_size", 14)
 	mc_name.add_theme_color_override("font_color", Color(0.56, 0.86, 1.0))
 	mc_info.add_child(mc_name)
@@ -2228,7 +2553,7 @@ func _build_skills_window() -> void:
 	mc_vbox.add_child(_mc_desc_lbl)
 
 	_mc_cast_btn = Button.new()
-	_mc_cast_btn.text = "Cast Mana Convert (2)"
+	_mc_cast_btn.text = "Cast MP Aide (2)"
 	_mc_cast_btn.focus_mode = Control.FOCUS_NONE
 	_mc_cast_btn.pressed.connect(func():
 		var p := get_parent()
@@ -2261,7 +2586,7 @@ func _refresh_skills_window() -> void:
 		next_line
 	]
 	_fa_plus_btn.disabled = (p.skill_points <= 0 or cur_lvl >= max_lvl)
-	_fa_cast_btn.text = "Cast First Aid (%s)" % KeybindManager.get_key_name("skill_first_aid")
+	_fa_cast_btn.text = "Cast First Aide (%s)" % KeybindManager.get_key_name("skill_first_aid")
 
 	# Mana Convert (Lv. 1..10 -> 15 HP to 5..50 MP)
 	if _mc_lvl_lbl:
@@ -2276,7 +2601,7 @@ func _refresh_skills_window() -> void:
 			mc_next = "Next Lv.%d: %d HP -> %d MP" % [mc_lvl + 1, hp_cost, next_mp]
 		_mc_desc_lbl.text = "Converts %d HP into +%d MP (requires HP > %d).\n%s" % [hp_cost, mc_gain, hp_cost, mc_next]
 		_mc_plus_btn.disabled = (p.skill_points <= 0 or mc_lvl >= mc_max)
-		_mc_cast_btn.text = "Cast Mana Convert (%s)" % KeybindManager.get_key_name("skill_mana_convert")
+		_mc_cast_btn.text = "Cast MP Aide (%s)" % KeybindManager.get_key_name("skill_mana_convert")
 
 
 # --- 8. MOVEABLE DYNAMIC SUPPLY & DEMAND SHOP WINDOW (ALL VENDORS) ---
@@ -2317,8 +2642,8 @@ func _build_shop_window() -> void:
 	m_port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	m_port.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var m_atlas := AtlasTexture.new()
-	m_atlas.atlas = MIRA_SHEET
-	m_atlas.region = Rect2(0, 0, int(MIRA_SHEET.get_width() / 4), int(MIRA_SHEET.get_height()))
+	m_atlas.atlas = TILLY_SHEET
+	m_atlas.region = Rect2(0, 0, int(TILLY_SHEET.get_width() / 4), int(TILLY_SHEET.get_height()))
 	m_port.texture = m_atlas
 	p_frame.add_child(m_port)
 
@@ -2328,7 +2653,7 @@ func _build_shop_window() -> void:
 	hrow.add_child(intro_col)
 
 	_shop_vendor_lbl = Label.new()
-	_shop_vendor_lbl.text = "Merchant Mira — Dynamic Market"
+	_shop_vendor_lbl.text = "Merchant Tilly — Dynamic Market"
 	_shop_vendor_lbl.add_theme_font_size_override("font_size", 14)
 	_shop_vendor_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
 	intro_col.add_child(_shop_vendor_lbl)
@@ -2482,10 +2807,10 @@ func _on_shop_visibility_changed() -> void:
 		_shop_left_tab = "shop"
 
 
-func _open_shop_window(vendor_id: String = "mira") -> void:
+func _open_shop_window(vendor_id: String = "tilly") -> void:
 	if not _shop_window:
 		return
-	var new_vid: String = vendor_id if vendor_id != "" else "mira"
+	var new_vid: String = vendor_id if vendor_id != "" else "tilly"
 	var p := get_parent()
 	# Starting a fresh shop visit always begins with a clean empty Buy-Back list!
 	if not _shop_window.visible or new_vid != _active_vendor_id:
@@ -2697,6 +3022,8 @@ func _refresh_shop_window() -> void:
 						ic.texture = (loaded as WeaponData).icon
 					elif loaded is ShieldData:
 						ic.texture = (loaded as ShieldData).icon
+					elif loaded is ArmorData:
+						ic.texture = (loaded as ArmorData).icon
 					elif loaded is AmmoData:
 						ic.texture = (loaded as AmmoData).icon
 					elif loaded is ItemData:
@@ -2784,6 +3111,8 @@ func _refresh_shop_window() -> void:
 			item_icon = (res as WeaponData).icon
 		elif res is ShieldData:
 			item_icon = (res as ShieldData).icon
+		elif res is ArmorData:
+			item_icon = (res as ArmorData).icon
 		elif res is AmmoData:
 			item_icon = (res as AmmoData).icon
 		elif res is ItemData:
@@ -2875,5 +3204,3 @@ func _refresh_shop_window() -> void:
 		elbl.add_theme_font_size_override("font_size", 11)
 		elbl.add_theme_color_override("font_color", Color(0.80, 0.85, 0.92))
 		empty_card.add_child(elbl)
-
-

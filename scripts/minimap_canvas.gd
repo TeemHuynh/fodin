@@ -83,7 +83,10 @@ func refresh_map_geometry() -> void:
 		return
 
 	_active_zone_name = _get_current_zone_name()
-	_is_beach_zone = _active_zone_name.to_lower().contains("beach")
+	if world_map.has_method("is_outdoor_zone"):
+		_is_beach_zone = bool(world_map.is_outdoor_zone(_active_zone_name))
+	else:
+		_is_beach_zone = _active_zone_name.to_lower().contains("beach")
 	_layout_signature = _compute_layout_signature(_active_zone_name)
 
 	if world_map.has_method("get_zone_bounds"):

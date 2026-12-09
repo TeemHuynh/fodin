@@ -5,12 +5,12 @@ extends Area2D
 ## Displays animated pixel sprite, nameplate, bouncing MapleStory quest marker (! / ?),
 ## and '[Up] Talk' prompt when a player stands nearby. Also supports clicking to talk!
 
-@export var npc_id: String = "sera":
+@export var npc_id: String = "lumi":
 	set(v):
 		npc_id = v
 		_rebuild()
 
-@export var npc_name: String = "Instructor Sera":
+@export var npc_name: String = "Lumi":
 	set(v):
 		npc_name = v
 		_rebuild()
@@ -20,7 +20,7 @@ extends Area2D
 		npc_title = v
 		_rebuild()
 
-@export_file("*.png") var sprite_sheet_path: String = "res://sprites/npcs/npc_sera.png":
+@export_file("*.png") var sprite_sheet_path: String = "res://sprites/npcs/npc_lumi.png":
 	set(v):
 		sprite_sheet_path = v
 		_rebuild()
@@ -65,7 +65,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hit_rect.has_point(mpos):
 			var lp := _find_local_player()
 			if lp and lp.has_method("open_npc_dialogue"):
-				lp.open_npc_dialogue(npc_id, is_vendor or npc_id == "mira")
+				lp.open_npc_dialogue(npc_id, is_vendor or npc_id == "tilly")
 				get_viewport().set_input_as_handled()
 
 
@@ -142,7 +142,7 @@ func _find_local_player() -> Node:
 func _update_quest_marker() -> void:
 	var marker := get_node_or_null("QuestMarker") as Label
 	var prompt := get_node_or_null("TalkPrompt") as Label
-	var vendor_flag: bool = is_vendor or npc_id == "mira"
+	var vendor_flag: bool = is_vendor or npc_id == "tilly"
 	if prompt:
 		prompt.visible = _is_local_overlapping
 		if _is_local_overlapping:

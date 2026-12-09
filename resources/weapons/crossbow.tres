@@ -41,5 +41,5 @@ can_attack_in_air = false
 ammo_type = "bolt"
 melee_whack_damage_scale = 0.01
 projectile_speed = 660.0
-projectile_range = 440.0
+projectile_range = 132.0
 projectile_spin_speed = 0.0

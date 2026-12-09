@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_denim_shorts.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "denim_shorts"
+armor_name = "Explorer Shorts"
+slot_type = "bottom"
+description = "Sturdy cobalt-denim shorts ready for climbing pier ropes and sandy dunes."
+icon = ExtResource("2_icon")
+primary_color = Color(0.35, 0.51, 0.82, 1)
+shadow_color = Color(0.21, 0.33, 0.62, 1)
+defense = 2
+intrinsic_value = 65

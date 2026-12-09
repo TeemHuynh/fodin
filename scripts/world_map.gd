@@ -14,10 +14,11 @@ const TEX_BG_PAYON = preload("res://sprites/payon_ant/bg_payon_cave.png")
 const TEX_BG_BEACH = preload("res://sprites/beach/bg_beach_sky.png")
 const TEX_BG_BEACH_MID = preload("res://sprites/beach/bg_beach_mid.png")
 
-const ZONE_CONFIG: Dictionary = {
+const BASE_ZONE_CONFIG: Dictionary = {
 	"SunshoreBeach": {
 		"region_name": "Tutorial Island",
 		"map_display_name": "Sunshore Island",
+		"biome": "coastal",
 		"origin_x": 0.0,
 		"left_wall_x": -1740.0,
 		"right_wall_x": 1740.0,
@@ -25,7 +26,7 @@ const ZONE_CONFIG: Dictionary = {
 		"max_ants": 0,
 		"max_total_ants": 0,
 		"max_eggs": 0,
-		"default_spawn": Vector2(-1580.0, 70.0),
+		"default_spawn": Vector2(-1635.0, 70.0),
 		"beach_mobs": {
 			"snail": {"count": 4, "surfaces": ["Floor_TidepoolShore", "Ledge_SnailDune"]},
 			"clam": {"count": 3, "surfaces": ["Floor_TidepoolShore", "Ledge_SnailDune"]},
@@ -35,8 +36,9 @@ const ZONE_CONFIG: Dictionary = {
 		},
 	},
 	"PayonAntTunnel": {
-		"region_name": "Payon Cave",
+		"region_name": "Deephollow Dungeon",
 		"map_display_name": "Payon Ant Tunnel I",
+		"biome": "cavern",
 		"origin_x": 5000.0,
 		"left_wall_x": 3740.0,
 		"right_wall_x": 6260.0,
@@ -47,6 +49,8 @@ const ZONE_CONFIG: Dictionary = {
 		"default_spawn": Vector2(3960.0, 70.0),
 	},
 }
+
+var ZONE_CONFIG: Dictionary = {}
 
 @export_group("Map Info")
 @export var region_name: String = "Tutorial Island"
@@ -68,6 +72,11 @@ const BEACH_MOB_SCENES: Dictionary = {
 	"oyster": preload("res://scenes/mobs/oyster.tscn"),
 	"hermit_crab": preload("res://scenes/mobs/hermit_crab.tscn"),
 	"crab": preload("res://scenes/mobs/crab.tscn"),
+	"slime": preload("res://scenes/mobs/slime.tscn"),
+	"shroom": preload("res://scenes/mobs/shroom.tscn"),
+	"stump": preload("res://scenes/mobs/stump.tscn"),
+	"boar": preload("res://scenes/mobs/boar.tscn"),
+	"octo": preload("res://scenes/mobs/octo.tscn"),
 }
 
 @onready var players_container: Node2D = $Players
@@ -76,9 +85,16 @@ const BEACH_MOB_SCENES: Dictionary = {
 @onready var zones_container: Node2D = get_node_or_null("Zones")
 
 var vendor_economies: Dictionary = {}  # vendor_id -> ShopEconomy (auto-assigned to EVERY vendor!)
-var shop_economy: ShopEconomy = null   # Default convenience alias -> Merchant Mira
+var shop_economy: ShopEconomy = null   # Default convenience alias -> Merchant Tilly
 var _beach_pbg: ParallaxBackground = null
 var _payon_pbg: ParallaxBackground = null
+var _beach_zenith: ColorRect = null
+var _beach_abyss: ColorRect = null
+var _beach_far_spr: Sprite2D = null
+var _beach_mid_spr: Sprite2D = null
+var _cavern_bg_rect: ColorRect = null
+var _cavern_far_spr: Sprite2D = null
+var _cavern_mid_layer: ParallaxLayer = null
 
 var _ant_counter: int = 0
 var _egg_counter: int = 0
@@ -90,6 +106,12 @@ var _zone_active_beach_mobs: Dictionary = {}
 
 
 func _ready() -> void:
+	ZONE_CONFIG = BASE_ZONE_CONFIG.duplicate(true)
+	var vic_cfgs: Dictionary = VictoriaIslandBuilder.get_zone_configs()
+	for zk in vic_cfgs.keys():
+		ZONE_CONFIG[zk] = vic_cfgs[zk]
+	VictoriaIslandBuilder.build_all_zones(self, zones_container)
+
 	_register_all_vendors()
 	_build_beach_atmosphere()
 	_build_cavern_atmosphere()
@@ -141,20 +163,20 @@ func _process(delta: float) -> void:
 func _register_all_vendors() -> void:
 	# Automatically assign a full dynamic-pricing ShopEconomy (with ±50% swing,
 	# exact-qty trade, and 30-45m reset) to EVERY vendor NPC placed in any zone!
-	get_vendor_economy("mira", "Merchant Mira")
+	get_vendor_economy("tilly", "Merchant Tilly")
 	for n in get_tree().get_nodes_in_group("tutorial_npcs"):
 		var nid: String = str(n.get("npc_id"))
-		var is_v: bool = bool(n.get("is_vendor")) or nid == "mira"
+		var is_v: bool = bool(n.get("is_vendor")) or nid == "tilly"
 		if is_v and nid != "":
 			var nname: String = str(n.get("npc_name"))
 			get_vendor_economy(nid, nname if nname != "" else nid.capitalize())
-	shop_economy = get_vendor_economy("mira", "Merchant Mira")
+	shop_economy = get_vendor_economy("tilly", "Merchant Tilly")
 
 
 func get_vendor_economy(vendor_id: String, fallback_name: String = "") -> ShopEconomy:
-	var vid: String = vendor_id if vendor_id != "" else "mira"
+	var vid: String = vendor_id if vendor_id != "" else "tilly"
 	if not vendor_economies.has(vid):
-		var vname: String = fallback_name if fallback_name != "" else ("Merchant Mira" if vid == "mira" else vid.capitalize())
+		var vname: String = fallback_name if fallback_name != "" else ("Merchant Tilly" if vid == "tilly" else vid.capitalize())
 		vendor_economies[vid] = ShopEconomy.new(vid, vname)
 	return vendor_economies[vid]
 
@@ -214,12 +236,39 @@ func get_spawn_position() -> Vector2:
 	return get_zone_spawn_position("SunshoreBeach")
 
 
+func is_outdoor_zone(zone_name: String) -> bool:
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	var biome: String = str(cfg.get("biome", "coastal"))
+	var pal: Dictionary = VictoriaIslandBuilder.BIOME_PALETTES.get(biome, {})
+	return bool(pal.get("use_outdoor_sky", zone_name == "SunshoreBeach"))
+
+
 func set_active_visual_zone(zone_name: String) -> void:
-	var is_beach: bool = (zone_name == "SunshoreBeach")
+	var cfg: Dictionary = ZONE_CONFIG.get(zone_name, {})
+	var biome: String = str(cfg.get("biome", "coastal" if zone_name == "SunshoreBeach" else "cavern"))
+	var pal: Dictionary = VictoriaIslandBuilder.BIOME_PALETTES.get(biome, VictoriaIslandBuilder.BIOME_PALETTES["coastal"])
+	var use_outdoor: bool = bool(pal.get("use_outdoor_sky", true))
+
 	if _beach_pbg:
-		_beach_pbg.visible = is_beach
+		_beach_pbg.visible = use_outdoor
+		if use_outdoor:
+			if _beach_zenith:
+				_beach_zenith.color = pal["zenith"]
+			if _beach_abyss:
+				_beach_abyss.color = pal["abyss"]
+			if _beach_far_spr:
+				_beach_far_spr.modulate = pal["sky_mod"]
+			if _beach_mid_spr:
+				_beach_mid_spr.modulate = pal["mid_mod"]
 	if _payon_pbg:
-		_payon_pbg.visible = not is_beach
+		_payon_pbg.visible = not use_outdoor
+		if not use_outdoor:
+			if _cavern_bg_rect:
+				_cavern_bg_rect.color = pal["zenith"]
+			if _cavern_far_spr:
+				_cavern_far_spr.modulate = pal["sky_mod"]
+			if _cavern_mid_layer:
+				_cavern_mid_layer.modulate = pal["mid_mod"]
 
 
 # --- ZONE 1: SUNSHORE BEACH ATMOSPHERE ---
@@ -245,17 +294,17 @@ func _build_beach_atmosphere() -> void:
 	sky_fill.motion_scale = Vector2.ZERO
 	_beach_pbg.add_child(sky_fill)
 
-	var zenith_rect := ColorRect.new()
-	zenith_rect.position = Vector2(-2800.0, -1800.0)
-	zenith_rect.size = Vector2(5600.0, 1800.0)
-	zenith_rect.color = Color(0.173, 0.525, 0.855, 1.0)  # Matches top pixel row of bg_beach_sky.png!
-	sky_fill.add_child(zenith_rect)
+	_beach_zenith = ColorRect.new()
+	_beach_zenith.position = Vector2(-2800.0, -1800.0)
+	_beach_zenith.size = Vector2(5600.0, 1800.0)
+	_beach_zenith.color = Color(0.306, 0.698, 0.973, 1.0)  # Matches top pixel row of bg_beach_sky.png!
+	sky_fill.add_child(_beach_zenith)
 
-	var abyss_rect := ColorRect.new()
-	abyss_rect.position = Vector2(-2800.0, 0.0)
-	abyss_rect.size = Vector2(5600.0, 1800.0)
-	abyss_rect.color = Color(0.094, 0.580, 0.698, 1.0)  # Matches bottom pixel row of bg_beach_sky.png!
-	sky_fill.add_child(abyss_rect)
+	_beach_abyss = ColorRect.new()
+	_beach_abyss.position = Vector2(-2800.0, 0.0)
+	_beach_abyss.size = Vector2(5600.0, 1800.0)
+	_beach_abyss.color = Color(0.188, 0.737, 0.831, 1.0)  # Matches bottom pixel row of bg_beach_sky.png!
+	sky_fill.add_child(_beach_abyss)
 
 	# Layer 1 (Far Sky, Clouds, Distant Islands + Lighthouse & Sparkling Sea — seamlessly mirrored every 1280px!)
 	var far_layer := ParallaxLayer.new()
@@ -263,13 +312,13 @@ func _build_beach_atmosphere() -> void:
 	far_layer.motion_mirroring = Vector2(1280.0, 0.0)
 	_beach_pbg.add_child(far_layer)
 
-	var far_spr := Sprite2D.new()
-	far_spr.texture = TEX_BG_BEACH
-	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	far_spr.centered = false
-	far_spr.scale = Vector2(2.0, 2.0)  # 640x360 -> 1280x720: horizon at y=-66, full sea coverage to y=+230!
-	far_spr.position = Vector2(0.0, -490.0)
-	far_layer.add_child(far_spr)
+	_beach_far_spr = Sprite2D.new()
+	_beach_far_spr.texture = TEX_BG_BEACH
+	_beach_far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_beach_far_spr.centered = false
+	_beach_far_spr.scale = Vector2(2.0, 2.0)  # 640x360 -> 1280x720: horizon at y=-66, full sea coverage to y=+230!
+	_beach_far_spr.position = Vector2(0.0, -490.0)
+	far_layer.add_child(_beach_far_spr)
 
 	# Single Radiant Tropical Sun (placed above far sky gradient, never duplicated!)
 	var sun_layer := ParallaxLayer.new()
@@ -298,13 +347,13 @@ func _build_beach_atmosphere() -> void:
 	mid_layer.motion_mirroring = Vector2(1280.0, 0.0)
 	_beach_pbg.add_child(mid_layer)
 
-	var mid_spr := Sprite2D.new()
-	mid_spr.texture = TEX_BG_BEACH_MID
-	mid_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	mid_spr.centered = false
-	mid_spr.scale = Vector2(2.0, 2.0)  # 640x120 -> 1280x240: surf laps gently right behind the sandy shore!
-	mid_spr.position = Vector2(0.0, -34.0)
-	mid_layer.add_child(mid_spr)
+	_beach_mid_spr = Sprite2D.new()
+	_beach_mid_spr.texture = TEX_BG_BEACH_MID
+	_beach_mid_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_beach_mid_spr.centered = false
+	_beach_mid_spr.scale = Vector2(2.0, 2.0)  # 640x120 -> 1280x240: surf laps gently right behind the sandy shore!
+	_beach_mid_spr.position = Vector2(0.0, -34.0)
+	mid_layer.add_child(_beach_mid_spr)
 
 	# 2. Warm Diagonal Sunbeams across Sunshore Beach
 	var beams := Node2D.new()
@@ -373,29 +422,29 @@ func _build_cavern_atmosphere() -> void:
 	var bg_fill_layer := ParallaxLayer.new()
 	bg_fill_layer.motion_scale = Vector2.ZERO
 	_payon_pbg.add_child(bg_fill_layer)
-	var bg_rect := ColorRect.new()
-	bg_rect.position = Vector2(-2400.0, -1400.0)
-	bg_rect.size = Vector2(4800.0, 2800.0)
-	bg_rect.color = Color(0.06, 0.085, 0.125, 1.0)
-	bg_fill_layer.add_child(bg_rect)
+	_cavern_bg_rect = ColorRect.new()
+	_cavern_bg_rect.position = Vector2(-2400.0, -1400.0)
+	_cavern_bg_rect.size = Vector2(4800.0, 2800.0)
+	_cavern_bg_rect.color = Color(0.06, 0.085, 0.125, 1.0)
+	bg_fill_layer.add_child(_cavern_bg_rect)
 
 	var far_layer := ParallaxLayer.new()
 	far_layer.motion_scale = Vector2(0.24, 0.16)
 	far_layer.motion_mirroring = Vector2(1024.0, 0.0)
 	_payon_pbg.add_child(far_layer)
 
-	var far_spr := Sprite2D.new()
-	far_spr.texture = TEX_BG_PAYON
-	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	far_spr.centered = false
-	far_spr.scale = Vector2(2.0, 2.3)
-	far_spr.position = Vector2(-512.0, -560.0)
-	far_layer.add_child(far_spr)
+	_cavern_far_spr = Sprite2D.new()
+	_cavern_far_spr.texture = TEX_BG_PAYON
+	_cavern_far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_cavern_far_spr.centered = false
+	_cavern_far_spr.scale = Vector2(2.0, 2.3)
+	_cavern_far_spr.position = Vector2(-512.0, -560.0)
+	far_layer.add_child(_cavern_far_spr)
 
-	var mid_layer := ParallaxLayer.new()
-	mid_layer.motion_scale = Vector2(0.52, 0.32)
-	mid_layer.motion_mirroring = Vector2(1280.0, 0.0)
-	_payon_pbg.add_child(mid_layer)
+	_cavern_mid_layer = ParallaxLayer.new()
+	_cavern_mid_layer.motion_scale = Vector2(0.52, 0.32)
+	_cavern_mid_layer.motion_mirroring = Vector2(1280.0, 0.0)
+	_payon_pbg.add_child(_cavern_mid_layer)
 
 	for px in [-520.0, -140.0, 260.0, 580.0]:
 		var pil := Sprite2D.new()
@@ -404,7 +453,7 @@ func _build_cavern_atmosphere() -> void:
 		pil.scale = Vector2(2.0, 4.4)
 		pil.position = Vector2(px, -110.0)
 		pil.modulate = Color(0.62, 0.68, 0.78, 0.85)
-		mid_layer.add_child(pil)
+		_cavern_mid_layer.add_child(pil)
 
 	# 2. Cool Moonlight / Mist Shafts filtering through Payon Cave ceiling fissures
 	var beams := Node2D.new()
@@ -514,12 +563,16 @@ func _spawn_player(peer_id: int) -> void:
 
 	var player := player_scene.instantiate()
 	player.name = str(peer_id)
-	players_container.add_child(player)
 	var base_pos: Vector2 = get_zone_spawn_position("SunshoreBeach")
-	player.global_position = base_pos + Vector2(randf_range(-35.0, 35.0), 0.0)
+	var spawn_pos: Vector2 = base_pos + Vector2(randf_range(-20.0, 20.0), 0.0)
+	# Set position BEFORE add_child so MultiplayerSpawner replicates the far-left spawn immediately!
+	player.position = spawn_pos
+	players_container.add_child(player)
+	player.global_position = spawn_pos
 	if peer_id != 1:
+		player.call_deferred("_send_initial_spawn_to_owner", "SunshoreBeach", spawn_pos)
 		_sync_all_vendor_markets.rpc_id(peer_id, _export_all_vendor_snapshots(), false)
-	print("[SERVER] Spawned player for peer ", peer_id, " on Sunshore Beach")
+	print("[SERVER] Spawned player for peer ", peer_id, " on Sunshore Island at ", spawn_pos)
 
 
 func _despawn_player(peer_id: int) -> void:
@@ -727,7 +780,7 @@ func _sync_all_vendor_markets(all_snaps: Dictionary, was_reset: bool = false) ->
 	for vid in all_snaps.keys():
 		var econ: ShopEconomy = get_vendor_economy(str(vid))
 		econ.apply_snapshot(all_snaps[vid])
-	shop_economy = get_vendor_economy("mira", "Merchant Mira")
+	shop_economy = get_vendor_economy("tilly", "Merchant Tilly")
 	market_updated.emit()
 	if was_reset:
 		for p in get_tree().get_nodes_in_group("players"):
@@ -843,6 +896,8 @@ func _notify_player_trade_msg(player: Node, msg: String, color: Color) -> void:
 func _show_trade_notice(world_pos: Vector2, msg: String, color: Color) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	if msg.begins_with("Bought") or msg.begins_with("Sold"):
+		SoundManager.play("shop_coin", -1.0, 0.04)
 	var lbl := Label.new()
 	lbl.text = msg
 	lbl.add_theme_font_size_override("font_size", 15)
@@ -857,4 +912,3 @@ func _show_trade_notice(world_pos: Vector2, msg: String, color: Color) -> void:
 	tw.tween_property(lbl, "global_position:y", lbl.global_position.y - 34.0, 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.35).set_delay(0.5)
 	tw.chain().tween_callback(lbl.queue_free)
-

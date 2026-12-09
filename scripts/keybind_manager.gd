@@ -17,6 +17,7 @@ const DEFAULT_BINDS: Dictionary = {
 	"toggle_stats": KEY_S,
 	"toggle_skills": KEY_K,
 	"toggle_minimap": KEY_M,
+	"toggle_worldmap": KEY_W,
 	"toggle_quests": KEY_Q,
 }
 
@@ -28,13 +29,14 @@ const ACTION_LABELS: Dictionary = {
 	"jump": "Jump",
 	"attack": "Basic Attack",
 	"pickup": "Pick Up Loot",
-	"skill_first_aid": "Skill: First Aid",
-	"skill_mana_convert": "Skill: Mana Convert",
+	"skill_first_aid": "Skill: First Aide",
+	"skill_mana_convert": "Skill: MP Aide",
 	"toggle_equipment": "Equipment Window",
 	"toggle_inventory": "Inventory Window",
 	"toggle_stats": "Stats Window",
 	"toggle_skills": "Skills Window",
 	"toggle_minimap": "Mini-Map Toggle",
+	"toggle_worldmap": "World Map",
 	"toggle_quests": "Quest Tracker",
 }
 

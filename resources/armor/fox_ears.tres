@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_fox_ears.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/armor/wear_fox_ears.png" id="3_wear"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "fox_ears"
+armor_name = "Fox-Ear Headband"
+slot_type = "hat"
+description = "Fluffy pastel fox ears on a ribbon headband with a dainty golden bell."
+icon = ExtResource("2_icon")
+wear_texture = ExtResource("3_wear")
+wear_offset = Vector2(0, 0)
+defense = 2
+bonus_luk = 2
+intrinsic_value = 165

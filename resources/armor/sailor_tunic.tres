@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_sailor_tunic.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "sailor_tunic"
+armor_name = "Coral Sailor Tunic"
+slot_type = "top"
+description = "A sky-blue sailor top favored by coastal adventurers."
+icon = ExtResource("2_icon")
+primary_color = Color(0.4, 0.77, 0.97, 1)
+shadow_color = Color(0.24, 0.56, 0.82, 1)
+defense = 2
+bonus_hp = 8
+intrinsic_value = 75

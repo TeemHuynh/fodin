@@ -30,6 +30,7 @@ func _ready() -> void:
 	add_to_group("loot_drops")
 	floor_snap_length = 8.0
 	_refresh_visual()
+	SoundManager.play("loot_drop", -4.0, 0.08)
 
 	if multiplayer.is_server():
 		# Pop up into a clean MapleStory arc when dropped!
@@ -68,6 +69,12 @@ func _refresh_visual() -> void:
 			sprite.texture = s.icon
 		if name_label:
 			name_label.text = s.shield_name
+	elif res is ArmorData:
+		var ar := res as ArmorData
+		if sprite:
+			sprite.texture = ar.icon
+		if name_label:
+			name_label.text = ar.armor_name
 
 
 func _physics_process(delta: float) -> void:
@@ -119,6 +126,7 @@ func try_collect(picker: Node2D) -> bool:
 func _play_pickup_effect(target_pos: Vector2, item_label: String) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	SoundManager.play("loot_pickup", -1.0, 0.05)
 	_is_collected = true
 	if name_label:
 		name_label.visible = false

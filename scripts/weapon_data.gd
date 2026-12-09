@@ -64,7 +64,7 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var melee_whack_damage_scale: float = 0.01
 @export var projectile_texture: Texture2D = null
 @export var projectile_speed: float = 540.0
-@export var projectile_range: float = 360.0
+@export var projectile_range: float = 108.0
 @export var projectile_spin_speed: float = 0.0
 
 

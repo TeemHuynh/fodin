@@ -41,5 +41,5 @@ can_attack_in_air = true
 ammo_type = "star"
 melee_whack_damage_scale = 0.01
 projectile_speed = 640.0
-projectile_range = 370.0
+projectile_range = 111.0
 projectile_spin_speed = 1080.0

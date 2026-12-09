@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_leather_sandals.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "leather_sandals"
+armor_name = "Leather Sandals"
+slot_type = "shoes"
+description = "Light cinnamon-leather sandals made for soft beach sand."
+icon = ExtResource("2_icon")
+primary_color = Color(0.84, 0.56, 0.34, 1)
+shadow_color = Color(0.64, 0.38, 0.22, 1)
+defense = 1
+bonus_agi = 1
+intrinsic_value = 55

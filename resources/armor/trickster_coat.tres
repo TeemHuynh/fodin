@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_trickster_coat.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "trickster_coat"
+armor_name = "Trickster Coat"
+slot_type = "overall"
+description = "A stylish indigo-and-gold full Overall coat! Replaces both Top and Bottom slots."
+icon = ExtResource("2_icon")
+primary_color = Color(0.39, 0.45, 0.82, 1)
+shadow_color = Color(0.24, 0.29, 0.62, 1)
+lower_primary_color = Color(0.28, 0.33, 0.58, 1)
+lower_shadow_color = Color(0.17, 0.2, 0.42, 1)
+defense = 6
+bonus_hp = 18
+bonus_luk = 1
+bonus_agi = 1
+intrinsic_value = 240

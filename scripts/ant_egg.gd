@@ -96,7 +96,7 @@ func take_damage(amount: int, is_crit: bool, attacker: Node2D = null) -> void:
 
 	_is_hurt_anim = true
 	synced_anim = "hurt"
-	_show_hit_effect.rpc(mitigated, is_crit)
+	_show_hit_effect.rpc(mitigated, is_crit, current_hp <= 0)
 
 	if current_hp <= 0:
 		if attacker:
@@ -127,9 +127,12 @@ func _drop_loot() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _show_hit_effect(amount: int, is_crit: bool) -> void:
+func _show_hit_effect(amount: int, is_crit: bool, was_killed: bool = false) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	SoundManager.play("crit" if is_crit else "hit", -1.0, 0.06)
+	if was_killed:
+		SoundManager.play("mob_defeat", -1.0, 0.05)
 
 	if sprite:
 		if sprite.sprite_frames and sprite.sprite_frames.has_animation(&"hurt"):

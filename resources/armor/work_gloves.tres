@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_work_gloves.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "work_gloves"
+armor_name = "Cloth Work Gloves"
+slot_type = "gloves"
+description = "Snug tan gloves that improve weapon grip (+1 ATK)."
+icon = ExtResource("2_icon")
+primary_color = Color(0.94, 0.8, 0.58, 1)
+shadow_color = Color(0.76, 0.58, 0.38, 1)
+defense = 1
+bonus_atk = 1
+intrinsic_value = 80

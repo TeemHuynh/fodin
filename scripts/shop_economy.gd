@@ -214,6 +214,62 @@ const CATALOG: Dictionary = {
 		"max_buy_qty": 999,
 		"subtitle": "Rare Ant Egg Drop",
 	},
+	# --- VICTORIA MAINLAND LOOT DROPS (Vendored to any town shop for Blits!) ---
+	"slime_dew": {
+		"id": "slime_dew",
+		"name": "Slime Dew",
+		"res_path": "res://resources/items/slime_dew.tres",
+		"shop_buyable": false,
+		"intrinsic_value": 16,
+		"base_stock": 22.0,
+		"sensitivity": 14.0,
+		"max_buy_qty": 999,
+		"subtitle": "Dew Slime Drop",
+	},
+	"shroom_cap": {
+		"id": "shroom_cap",
+		"name": "Shroom Cap",
+		"res_path": "res://resources/items/shroom_cap.tres",
+		"shop_buyable": false,
+		"intrinsic_value": 22,
+		"base_stock": 18.0,
+		"sensitivity": 12.0,
+		"max_buy_qty": 999,
+		"subtitle": "Cap Shroom Drop",
+	},
+	"stump_bark": {
+		"id": "stump_bark",
+		"name": "Stump Bark",
+		"res_path": "res://resources/items/stump_bark.tres",
+		"shop_buyable": false,
+		"intrinsic_value": 26,
+		"base_stock": 16.0,
+		"sensitivity": 11.0,
+		"max_buy_qty": 999,
+		"subtitle": "Moss Stump Drop",
+	},
+	"boar_tusk": {
+		"id": "boar_tusk",
+		"name": "Boar Tusk",
+		"res_path": "res://resources/items/boar_tusk.tres",
+		"shop_buyable": false,
+		"intrinsic_value": 38,
+		"base_stock": 12.0,
+		"sensitivity": 9.0,
+		"max_buy_qty": 999,
+		"subtitle": "Tusk Boar Drop",
+	},
+	"octo_tentacle": {
+		"id": "octo_tentacle",
+		"name": "Octo Tentacle",
+		"res_path": "res://resources/items/octo_tentacle.tres",
+		"shop_buyable": false,
+		"intrinsic_value": 34,
+		"base_stock": 14.0,
+		"sensitivity": 10.0,
+		"max_buy_qty": 999,
+		"subtitle": "Ink Octo Drop",
+	},
 	# --- EQUIPMENT (ALL Weapons & Shields are vendorable with full ±50% dynamic pricing!) ---
 	"starter_dagger": {
 		"id": "starter_dagger", "name": "Novice Dagger",
@@ -300,6 +356,62 @@ const CATALOG: Dictionary = {
 		"res_path": "res://resources/weapons/claw.tres",
 		"shop_buyable": false, "intrinsic_value": 110, "base_stock": 6.0, "sensitivity": 4.0, "max_buy_qty": 1, "subtitle": "Equipment",
 	},
+	# --- MAPLESTORY-STYLE TRICKSTER CLOTHING & ARMOR (ALL vendorable with ±50% dynamic pricing!) ---
+	"sunshore_cap": {
+		"id": "sunshore_cap", "name": "Sunshore Cap",
+		"res_path": "res://resources/armor/sunshore_cap.tres",
+		"shop_buyable": false, "intrinsic_value": 60, "base_stock": 8.0, "sensitivity": 5.0, "max_buy_qty": 1, "subtitle": "Hat (+1 DEF, +1 LUK)",
+	},
+	"coral_straw_hat": {
+		"id": "coral_straw_hat", "name": "Coral Straw Hat",
+		"res_path": "res://resources/armor/coral_straw_hat.tres",
+		"shop_buyable": true, "intrinsic_value": 110, "base_stock": 10.0, "sensitivity": 6.0, "max_buy_qty": 1, "subtitle": "Hat (+2 DEF, +1 AGI)",
+	},
+	"fox_ears": {
+		"id": "fox_ears", "name": "Fox-Ear Headband",
+		"res_path": "res://resources/armor/fox_ears.tres",
+		"shop_buyable": true, "intrinsic_value": 165, "base_stock": 8.0, "sensitivity": 5.0, "max_buy_qty": 1, "subtitle": "Hat (+2 DEF, +2 LUK)",
+	},
+	"sailor_tunic": {
+		"id": "sailor_tunic", "name": "Coral Sailor Tunic",
+		"res_path": "res://resources/armor/sailor_tunic.tres",
+		"shop_buyable": false, "intrinsic_value": 75, "base_stock": 8.0, "sensitivity": 5.0, "max_buy_qty": 1, "subtitle": "Top (+2 DEF, +8 HP)",
+	},
+	"hibiscus_shirt": {
+		"id": "hibiscus_shirt", "name": "Hibiscus Tunic",
+		"res_path": "res://resources/armor/hibiscus_shirt.tres",
+		"shop_buyable": true, "intrinsic_value": 130, "base_stock": 10.0, "sensitivity": 6.0, "max_buy_qty": 1, "subtitle": "Top (+3 DEF, +12 HP, +1 STR)",
+	},
+	"denim_shorts": {
+		"id": "denim_shorts", "name": "Explorer Shorts",
+		"res_path": "res://resources/armor/denim_shorts.tres",
+		"shop_buyable": false, "intrinsic_value": 65, "base_stock": 8.0, "sensitivity": 5.0, "max_buy_qty": 1, "subtitle": "Bottom (+2 DEF)",
+	},
+	"island_trousers": {
+		"id": "island_trousers", "name": "Island Trousers",
+		"res_path": "res://resources/armor/island_trousers.tres",
+		"shop_buyable": true, "intrinsic_value": 120, "base_stock": 10.0, "sensitivity": 6.0, "max_buy_qty": 1, "subtitle": "Bottom (+3 DEF, +1 DEX)",
+	},
+	"trickster_coat": {
+		"id": "trickster_coat", "name": "Trickster Coat",
+		"res_path": "res://resources/armor/trickster_coat.tres",
+		"shop_buyable": true, "intrinsic_value": 240, "base_stock": 6.0, "sensitivity": 4.0, "max_buy_qty": 1, "subtitle": "Overall (+6 DEF, +18 HP, +1 AGI/LUK)",
+	},
+	"leather_sandals": {
+		"id": "leather_sandals", "name": "Leather Sandals",
+		"res_path": "res://resources/armor/leather_sandals.tres",
+		"shop_buyable": false, "intrinsic_value": 55, "base_stock": 8.0, "sensitivity": 5.0, "max_buy_qty": 1, "subtitle": "Shoes (+1 DEF, +1 AGI)",
+	},
+	"work_gloves": {
+		"id": "work_gloves", "name": "Cloth Work Gloves",
+		"res_path": "res://resources/armor/work_gloves.tres",
+		"shop_buyable": false, "intrinsic_value": 80, "base_stock": 8.0, "sensitivity": 5.0, "max_buy_qty": 1, "subtitle": "Gloves (+1 DEF, +1 ATK)",
+	},
+	"sea_breeze_cape": {
+		"id": "sea_breeze_cape", "name": "Sea Breeze Cape",
+		"res_path": "res://resources/armor/sea_breeze_cape.tres",
+		"shop_buyable": true, "intrinsic_value": 150, "base_stock": 8.0, "sensitivity": 5.0, "max_buy_qty": 1, "subtitle": "Cape (+2 DEF, +1 AGI/LUK)",
+	},
 }
 
 const BUY_ORDER: Array[String] = [
@@ -309,6 +421,12 @@ const BUY_ORDER: Array[String] = [
 	"crossbow_bolt",
 	"throwing_star",
 	"throwing_knife",
+	"coral_straw_hat",
+	"fox_ears",
+	"hibiscus_shirt",
+	"island_trousers",
+	"trickster_coat",
+	"sea_breeze_cape",
 ]
 
 const LOOT_ORDER: Array[String] = [
@@ -324,15 +442,20 @@ const LOOT_ORDER: Array[String] = [
 	"ant_jaw",
 	"chitin_shell",
 	"amber_yolk",
+	"slime_dew",
+	"shroom_cap",
+	"stump_bark",
+	"boar_tusk",
+	"octo_tentacle",
 ]
 
-var vendor_id: String = "mira"
-var vendor_name: String = "Merchant Mira"
+var vendor_id: String = "tilly"
+var vendor_name: String = "Merchant Tilly"
 var stock: Dictionary = {}
 var seconds_until_reset: float = 2100.0  # Randomized in [1800, 2700] (30-45 minutes)
 
 
-func _init(p_vendor_id: String = "mira", p_vendor_name: String = "Merchant Mira") -> void:
+func _init(p_vendor_id: String = "tilly", p_vendor_name: String = "Merchant Tilly") -> void:
 	vendor_id = p_vendor_id
 	vendor_name = p_vendor_name
 	reset_market(true)

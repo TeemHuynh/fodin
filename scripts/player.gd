@@ -3,6 +3,7 @@ extends CharacterBody2D
 signal stats_changed
 signal weapon_changed(weapon: WeaponData)
 signal shield_changed(shield: ShieldData)
+signal armor_changed
 signal inventory_changed
 signal quests_changed
 signal npc_dialogue_requested(npc_id: String)
@@ -16,6 +17,10 @@ const FX_STAB_STREAK = preload("res://sprites/effects/fx_stab_streak.png")
 const HELD_BOW_DRAWN = preload("res://sprites/weapons/held_bow_drawn.png")
 const PROJ_ARROW_TEX = preload("res://sprites/weapons/proj_arrow.png")
 const PROJ_BOLT_TEX = preload("res://sprites/weapons/proj_bolt.png")
+
+const CLOTHING_SHADER = preload("res://shaders/player_clothing.gdshader")
+const CLOTHING_MASK_TEX = preload("res://sprites/base_sheet_mask.png")
+const ARMOR_SLOTS: Array[String] = ["hat", "top", "bottom", "overall", "shoes", "gloves", "cape"]
 
 const BASE_ATTACK_COOLDOWN_MS: float = 643.0  # Matches 8-frame attack animation at 12.6 FPS
 const BARE_FISTS_PATH: String = "res://resources/weapons/bare_fists.tres"
@@ -51,6 +56,11 @@ const STARTER_ITEM_LOADOUT: Array = [
 	["res://resources/weapons/crossbow.tres", 1],
 	["res://resources/weapons/heavy_crossbow.tres", 1],
 	["res://resources/weapons/claw.tres", 1],
+	["res://resources/armor/sunshore_cap.tres", 1],
+	["res://resources/armor/sailor_tunic.tres", 1],
+	["res://resources/armor/denim_shorts.tres", 1],
+	["res://resources/armor/leather_sandals.tres", 1],
+	["res://resources/armor/work_gloves.tres", 1],
 	["res://resources/ammo/arrow.tres", 2000],
 	["res://resources/ammo/crossbow_bolt.tres", 2000],
 	["res://resources/ammo/throwing_star.tres", 500],
@@ -137,12 +147,12 @@ const HAND_ANCHORS: Dictionary = {
 		Vector3( 8.5,  -2.5, -52.0), Vector3(9.2, -5.5, -62.0),
 		Vector3( 9.8,  -7.5, -72.0), Vector3(10.3, -8.5, -78.0),
 	],
-	# Rope climbing near-hand anchors (hand-over-hand along rope at x=+0.5..1.0 relative to center!)
+	# Rope climbing near-hand anchors (back-facing centered hand-over-hand along rope!)
 	&"climb_rope": [
-		Vector3(1.0, -7.0, -45.0), Vector3(1.0, -5.0, -35.0),
-		Vector3(1.0, -2.0, -20.0), Vector3(1.0,  1.5,  -8.0),
-		Vector3(1.0,  2.5,  -4.0), Vector3(1.0, -1.0, -18.0),
-		Vector3(1.0, -4.5, -34.0), Vector3(1.0, -6.5, -42.0),
+		Vector3(0.5, -10.5, -90.0), Vector3(0.5, -9.0, -88.0),
+		Vector3(0.5,  -7.5, -86.0), Vector3(0.5, -6.5, -84.0),
+		Vector3(0.5,  -7.0, -86.0), Vector3(0.5, -8.5, -88.0),
+		Vector3(0.5, -10.0, -90.0), Vector3(0.5, -11.0, -90.0),
 	],
 	# Prone & Prone Attack near-fist anchors (used so Claw stays on the hand while prone/jabbing!)
 	&"prone": [
@@ -163,6 +173,48 @@ const HEAVY_CROSSBOW_ATTACK_ANCHORS: Array = [
 	Vector3(8.0, 4.0,  0.0), Vector3(5.5, 3.5, -9.0),
 	Vector3(4.0, 6.5, 10.0), Vector3(0.5, 8.5, 26.0),
 ]
+
+# Pixel-measured per-frame HEAD crown anchors (head_cx, head_top_y, natural_tilt_deg) across all 17 animations!
+const HEAD_ANCHORS: Dictionary = {
+	&"idle": [Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -21.0, 0.0), Vector3(-1.0, -21.0, 0.0), Vector3(-1.0, -21.0, 0.0), Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"walk": [Vector3(0.0, -21.0, 1.5), Vector3(0.0, -20.0, 1.5), Vector3(0.0, -19.0, 1.0), Vector3(0.0, -20.0, 0.0), Vector3(0.0, -21.0, 0.0), Vector3(0.0, -20.0, 0.0), Vector3(0.0, -19.0, 0.0), Vector3(0.0, -20.0, 1.0)],
+	&"jump": [Vector3(0.0, -18.0, 1.5), Vector3(0.0, -22.0, 1.0), Vector3(0.0, -22.0, 1.0), Vector3(-1.0, -21.0, 0.0)],
+	&"fall": [Vector3(-1.0, -21.0, 0.0), Vector3(-1.5, -21.0, 0.0)],
+	&"land": [Vector3(0.0, -17.0, 2.5), Vector3(-1.0, -19.0, 0.0)],
+	&"climb": [Vector3(0.0, -22.0, 0.0), Vector3(-0.5, -23.0, 0.0), Vector3(-1.5, -22.0, 0.0), Vector3(-2.0, -21.0, 0.0), Vector3(-2.0, -22.0, 0.0), Vector3(-1.5, -23.0, 0.0), Vector3(-0.5, -22.0, 0.0), Vector3(0.0, -21.0, 0.0)],
+	&"attack": [Vector3(-1.0, -20.0, 0.0), Vector3(-2.0, -19.0, -2.0), Vector3(1.0, -19.0, 2.5), Vector3(2.0, -19.0, 3.5), Vector3(1.0, -19.0, 2.0), Vector3(0.0, -20.0, 0.0), Vector3(0.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"attack_dagger": [Vector3(-1.5, -20.0, -2.0), Vector3(-2.5, -19.0, -3.5), Vector3(0.5, -19.0, 2.5), Vector3(1.5, -19.0, 4.0), Vector3(1.5, -19.0, 3.0), Vector3(0.5, -20.0, 1.0), Vector3(0.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"prone": [Vector3(7.5, -3.0, 14.0), Vector3(7.5, -3.0, 14.0), Vector3(7.5, -4.0, 14.0), Vector3(7.5, -3.0, 14.0)],
+	&"prone_attack": [Vector3(7.0, -3.0, 14.0), Vector3(8.0, -3.0, 15.0), Vector3(8.5, -3.0, 16.0), Vector3(8.0, -3.0, 15.0), Vector3(7.5, -3.0, 14.0), Vector3(7.5, -3.0, 14.0)],
+	&"attack_swing": [Vector3(-1.0, -20.0, -1.5), Vector3(-2.0, -19.0, -3.0), Vector3(0.0, -19.0, 1.5), Vector3(1.0, -19.0, 3.0), Vector3(1.0, -19.0, 2.5), Vector3(0.0, -20.0, 0.5), Vector3(0.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"attack_bow": [Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, -1.0), Vector3(-1.0, -20.0, -1.0), Vector3(-2.0, -20.0, -2.0), Vector3(-2.0, -20.0, -2.0), Vector3(-2.0, -20.0, -2.0), Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"attack_crossbow": [Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0), Vector3(0.0, -20.0, 1.5), Vector3(0.0, -20.0, 1.5), Vector3(-2.0, -20.0, -2.5), Vector3(-1.0, -20.0, -1.0), Vector3(-1.0, -20.0, 0.0)],
+	&"attack_2h_swing": [Vector3(-2.0, -20.0, -2.5), Vector3(-4.0, -20.0, -5.0), Vector3(1.0, -19.0, 2.0), Vector3(2.0, -18.0, 4.5), Vector3(2.0, -18.0, 4.0), Vector3(1.0, -19.0, 2.0), Vector3(0.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"attack_thrust": [Vector3(-2.0, -19.0, -2.5), Vector3(-2.0, -19.0, -3.0), Vector3(1.0, -18.0, 3.0), Vector3(2.0, -18.0, 4.5), Vector3(2.0, -18.0, 4.0), Vector3(0.0, -19.0, 1.5), Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"attack_claw_throw": [Vector3(-1.0, -19.0, -1.5), Vector3(-2.0, -18.0, -3.0), Vector3(0.5, -19.0, 2.0), Vector3(1.0, -19.0, 3.0), Vector3(0.0, -19.0, 1.5), Vector3(0.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0), Vector3(-1.0, -20.0, 0.0)],
+	&"climb_rope": [Vector3(0.5, -22.0, 0.0), Vector3(1.5, -21.0, 0.0), Vector3(1.5, -22.0, 0.0), Vector3(1.5, -23.0, 0.0), Vector3(0.5, -22.0, 0.0), Vector3(-0.5, -21.0, 0.0), Vector3(-0.5, -22.0, 0.0), Vector3(-0.5, -23.0, 0.0)],
+}
+
+# Pixel-measured per-frame TORSO anchors (shoulder_x, shoulder_y, torso_cx, torso_cy) for Capes, Shields & Back Weapons!
+const TORSO_ANCHORS: Dictionary = {
+	&"idle": [Vector4(-4.5, 1.5, -1.0, 4.5), Vector4(-4.5, 1.5, -1.0, 4.5), Vector4(-4.5, 1.5, -1.0, 4.0), Vector4(-5.5, 0.5, -1.5, 3.5), Vector4(-4.5, 0.5, -1.0, 3.5), Vector4(-4.5, 1.5, -1.0, 4.5), Vector4(-4.5, 1.5, -1.0, 4.5), Vector4(-4.5, 1.5, -1.0, 4.5)],
+	&"walk": [Vector4(-3.5, 1.5, -0.5, 4.5), Vector4(-3.5, 2.5, -0.5, 5.5), Vector4(-3.5, 2.5, -0.5, 5.0), Vector4(-2.5, 1.5, 0.0, 4.0), Vector4(-2.5, 1.5, 0.0, 4.5), Vector4(-2.5, 2.5, 0.0, 5.5), Vector4(-2.5, 2.5, 0.0, 5.0), Vector4(-3.5, 1.5, -0.5, 4.0)],
+	&"jump": [Vector4(-3.5, 3.5, -0.5, 6.5), Vector4(-3.5, -0.5, -0.5, 2.5), Vector4(-3.5, -0.5, -0.5, 2.5), Vector4(-4.5, 0.5, -1.0, 3.5)],
+	&"fall": [Vector4(-4.5, 0.5, -1.0, 3.5), Vector4(-4.5, 1.5, -1.5, 4.5)],
+	&"land": [Vector4(-4.5, 4.5, -1.0, 7.5), Vector4(-3.5, 2.5, -1.0, 5.5)],
+	&"climb": [Vector4(-1.0, -1.0, -1.0, 1.5), Vector4(-1.0, -2.0, -1.0, 0.5), Vector4(-1.0, -1.0, -1.0, 1.5), Vector4(-1.0, 0.0, -1.0, 2.5), Vector4(-1.0, -1.0, -1.0, 1.5), Vector4(-1.0, -2.0, -1.0, 0.5), Vector4(-1.0, -1.0, -1.0, 1.5), Vector4(-1.0, 0.0, -1.0, 2.5)],
+	&"attack": [Vector4(-3.5, 1.5, -1.0, 4.5), Vector4(-4.5, 2.5, -2.0, 5.5), Vector4(-1.5, 2.5, 1.0, 5.5), Vector4(-0.5, 2.5, 2.0, 5.5), Vector4(-0.5, 2.5, 2.0, 5.5), Vector4(-1.5, 1.5, 1.0, 4.5), Vector4(-2.5, 1.5, -0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"attack_dagger": [Vector4(-3.5, 1.5, -1.0, 4.5), Vector4(-4.5, 2.5, -2.0, 5.5), Vector4(-1.5, 2.5, 1.5, 5.5), Vector4(-0.5, 2.5, 2.5, 5.5), Vector4(-0.5, 2.5, 2.5, 5.5), Vector4(-1.5, 1.5, 1.0, 4.5), Vector4(-2.5, 1.5, -0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"prone": [Vector4(1.0, 14.5, -0.5, 16.5), Vector4(1.0, 14.5, -0.5, 16.5), Vector4(1.0, 13.5, -0.5, 15.5), Vector4(1.0, 14.5, -0.5, 16.5)],
+	&"prone_attack": [Vector4(1.0, 14.5, -0.5, 16.5), Vector4(1.5, 14.5, 0.0, 16.5), Vector4(2.0, 14.5, 0.5, 16.5), Vector4(1.5, 14.5, 0.0, 16.5), Vector4(1.0, 14.5, -0.5, 16.5), Vector4(1.0, 14.5, -0.5, 16.5)],
+	&"attack_swing": [Vector4(-3.5, 1.5, -1.0, 4.5), Vector4(-4.5, 2.5, -2.0, 5.5), Vector4(-1.5, 2.5, 1.5, 5.5), Vector4(-0.5, 2.5, 2.5, 5.5), Vector4(-0.5, 2.5, 2.5, 5.5), Vector4(-1.5, 1.5, 1.0, 4.5), Vector4(-2.5, 1.5, -0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"attack_bow": [Vector4(-3.5, 1.5, -1.0, 4.5), Vector4(-2.5, 1.5, -0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5), Vector4(-4.5, 1.5, -2.0, 4.5), Vector4(-4.5, 1.5, -2.0, 4.5), Vector4(-4.5, 1.5, -2.0, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"attack_crossbow": [Vector4(-3.5, 1.5, -1.0, 4.5), Vector4(-2.5, 1.5, 0.0, 4.5), Vector4(-2.5, 1.5, 0.0, 4.5), Vector4(-1.5, 1.5, 1.0, 4.5), Vector4(-1.5, 1.5, 1.0, 4.5), Vector4(-4.5, 1.5, -2.0, 4.5), Vector4(-2.5, 1.5, -0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"attack_2h_swing": [Vector4(-4.5, 1.5, -2.0, 4.5), Vector4(-6.5, 1.5, -3.5, 4.5), Vector4(-1.5, 2.5, 1.0, 5.5), Vector4(0.5, 3.5, 3.5, 6.5), Vector4(0.5, 3.5, 3.5, 6.5), Vector4(-0.5, 2.5, 2.0, 5.5), Vector4(-1.5, 1.5, 0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"attack_thrust": [Vector4(-4.5, 2.5, -2.0, 5.5), Vector4(-5.5, 2.5, -3.0, 5.5), Vector4(-0.5, 3.5, 2.5, 6.5), Vector4(0.5, 3.5, 3.5, 6.5), Vector4(0.5, 3.5, 3.5, 6.5), Vector4(-1.5, 2.5, 1.0, 5.5), Vector4(-2.5, 1.5, -0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"attack_claw_throw": [Vector4(-4.5, 2.5, -2.0, 5.5), Vector4(-4.5, 3.5, -2.0, 6.5), Vector4(-1.5, 2.5, 1.5, 5.5), Vector4(-0.5, 2.5, 2.5, 5.5), Vector4(-1.5, 2.5, 1.0, 5.5), Vector4(-1.5, 1.5, 1.0, 4.5), Vector4(-2.5, 1.5, -0.5, 4.5), Vector4(-3.5, 1.5, -1.0, 4.5)],
+	&"climb_rope": [Vector4(0.0, -2.0, 0.0, 2.0), Vector4(1.0, -3.0, 1.0, 2.0), Vector4(1.5, -4.0, 1.5, 1.0), Vector4(1.5, -5.0, 1.5, 0.0), Vector4(0.0, -2.0, 0.0, 2.0), Vector4(-1.0, -3.0, -1.0, 2.0), Vector4(-1.5, -4.0, -1.5, 1.0), Vector4(-1.5, -5.0, -1.5, 0.0)],
+}
 
 # Shield anchors: strapped on the player's back when idle/moving (z=-2), brought forward when attacking/blocking (z=-1)
 const SHIELD_ANCHOR_BACK := Vector2(-5.5, 4.5)
@@ -238,6 +290,21 @@ var _level_min_damage_bonus: int = 0
 var _level_max_damage_bonus: int = 0
 var _default_weapon: WeaponData = null
 var _mp_regen_accum: float = 0.0
+# MapleStory-style wearable clothing slots (unequipped = crisp all-white pajamas!)
+var equipped_armor: Dictionary = {
+	"hat": null,
+	"top": null,
+	"bottom": null,
+	"overall": null,
+	"shoes": null,
+	"gloves": null,
+	"cape": null,
+}
+var _clothing_mat: ShaderMaterial = null
+var _worn_hat: Sprite2D = null
+var _worn_cape: Sprite2D = null
+var _applied_armor_hp_bonus: int = 0
+var _applied_armor_mp_bonus: int = 0
 var _last_first_aid_ms: int = 0
 var _last_mana_convert_ms: int = 0
 var _last_pickup_ms: int = 0
@@ -322,8 +389,10 @@ func _ready() -> void:
 	floor_stop_on_slope = true
 	floor_max_angle = deg_to_rad(50.0)
 	_init_starter_inventory()
+	_setup_clothing_rig()
 	_on_weapon_updated()
 	_on_shield_updated()
+	_apply_clothing_shader()
 	sprite.animation_finished.connect(_on_sprite_animation_finished)
 	sprite.frame_changed.connect(_update_held_gear)
 	sprite.animation_changed.connect(_update_held_gear)
@@ -331,7 +400,13 @@ func _ready() -> void:
 	if is_multiplayer_authority():
 		camera.make_current()
 		_set_animation(&"idle", false)
+		# Safety net: if client spawned before remote position arrived, place at far-left zone spawn immediately
+		if global_position.length_squared() < 4.0:
+			var wm_init := _get_world_map()
+			if wm_init and wm_init.has_method("get_zone_spawn_position"):
+				global_position = wm_init.get_zone_spawn_position(current_zone_name)
 		call_deferred("_apply_zone_visuals_and_camera")
+		camera.call_deferred("reset_smoothing")
 	else:
 		set_physics_process(false)
 		_apply_synced_animation()
@@ -388,7 +463,7 @@ func set_portal_overlap(portal: Area2D, is_entering: bool) -> void:
 func open_npc_dialogue(npc_id: String, is_vendor_npc: bool = false) -> void:
 	if not is_multiplayer_authority():
 		return
-	if is_vendor_npc or npc_id == "mira":
+	if is_vendor_npc or npc_id == "tilly":
 		shop_requested.emit(npc_id)
 		return
 	npc_dialogue_requested.emit(npc_id)
@@ -550,7 +625,7 @@ func _process_normal_movement(delta: float) -> void:
 		var target_npc: Area2D = _find_nearest_npc()
 		if target_npc != null:
 			var nid: String = str(target_npc.get("npc_id"))
-			var is_v: bool = bool(target_npc.get("is_vendor")) or nid == "mira"
+			var is_v: bool = bool(target_npc.get("is_vendor")) or nid == "tilly"
 			if nid != "":
 				open_npc_dialogue(nid, is_v)
 				return
@@ -611,6 +686,7 @@ func _process_normal_movement(delta: float) -> void:
 		_jump_buffer_timer = 0.0
 	elif not holding_down and _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
 		velocity.y = jump_velocity
+		SoundManager.play("jump", -4.0, 0.06)
 		_is_prone = false
 		_coyote_timer = 0.0
 		_jump_buffer_timer = 0.0
@@ -634,6 +710,7 @@ func _process_climbing() -> void:
 		_ladder_regrab_timer = ladder_regrab_cooldown
 		velocity.x = horizontal_input * move_speed
 		velocity.y = jump_velocity * 0.85
+		SoundManager.play("jump", -4.0, 0.06)
 		sprite.flip_h = horizontal_input < 0.0
 		return
 
@@ -692,6 +769,18 @@ func _start_attack_animation(anim_override: StringName = &"") -> void:
 	if not sprite or not sprite.sprite_frames or not sprite.sprite_frames.has_animation(chosen):
 		chosen = &"attack"
 	_set_animation(chosen, false, true)
+	var active_w: WeaponData = _get_active_weapon()
+	var wep_key: String = ""
+	if active_w and active_w.resource_path != "":
+		wep_key = "wep_" + active_w.resource_path.get_file().get_basename()
+	if wep_key != "" and SoundManager.SFX_PATHS.has(wep_key):
+		SoundManager.play(wep_key, -1.5, 0.05)
+	elif chosen in [&"attack_bow", &"attack_crossbow", &"attack_claw_throw"]:
+		SoundManager.play("ranged_shot", -2.0, 0.05)
+	elif active_w and active_w.is_two_handed:
+		SoundManager.play("swing_heavy", -2.0, 0.05)
+	else:
+		SoundManager.play("swing_light", -3.0, 0.05)
 
 
 func _start_prone_attack_animation() -> void:
@@ -701,6 +790,7 @@ func _start_prone_attack_animation() -> void:
 	if is_on_floor():
 		velocity.x = 0.0
 	_set_animation(&"prone_attack", false, true)
+	SoundManager.play("wep_bare_fists", -2.5, 0.06)
 
 
 func _start_ranged_melee_animation() -> void:
@@ -727,6 +817,145 @@ func _update_held_gear() -> void:
 	_update_held_weapon()
 	_update_held_shield()
 	_update_nocked_ammo()
+	_update_worn_accessories()
+
+
+func _setup_clothing_rig() -> void:
+	if not sprite:
+		return
+	_clothing_mat = ShaderMaterial.new()
+	_clothing_mat.shader = CLOTHING_SHADER
+	_clothing_mat.set_shader_parameter("mask_tex", CLOTHING_MASK_TEX)
+	sprite.material = _clothing_mat
+
+	_worn_hat = Sprite2D.new()
+	_worn_hat.name = "WornHat"
+	_worn_hat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_worn_hat.z_index = 4
+	_worn_hat.visible = false
+	sprite.add_child(_worn_hat)
+
+	_worn_cape = Sprite2D.new()
+	_worn_cape.name = "WornCape"
+	_worn_cape.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_worn_cape.z_index = -3
+	_worn_cape.visible = false
+	sprite.add_child(_worn_cape)
+
+
+func _apply_clothing_shader() -> void:
+	if not _clothing_mat:
+		return
+	var overall: ArmorData = equipped_armor.get("overall", null) as ArmorData
+	var top_a: ArmorData = equipped_armor.get("top", null) as ArmorData
+	var bot_a: ArmorData = equipped_armor.get("bottom", null) as ArmorData
+	var shoe_a: ArmorData = equipped_armor.get("shoes", null) as ArmorData
+	var glove_a: ArmorData = equipped_armor.get("gloves", null) as ArmorData
+
+	if overall != null:
+		_clothing_mat.set_shader_parameter("top_equipped", true)
+		_clothing_mat.set_shader_parameter("top_primary", overall.primary_color)
+		_clothing_mat.set_shader_parameter("top_shadow", overall.shadow_color)
+		_clothing_mat.set_shader_parameter("bottom_equipped", true)
+		_clothing_mat.set_shader_parameter("bottom_primary", overall.lower_primary_color)
+		_clothing_mat.set_shader_parameter("bottom_shadow", overall.lower_shadow_color)
+	else:
+		_clothing_mat.set_shader_parameter("top_equipped", top_a != null)
+		if top_a != null:
+			_clothing_mat.set_shader_parameter("top_primary", top_a.primary_color)
+			_clothing_mat.set_shader_parameter("top_shadow", top_a.shadow_color)
+		_clothing_mat.set_shader_parameter("bottom_equipped", bot_a != null)
+		if bot_a != null:
+			_clothing_mat.set_shader_parameter("bottom_primary", bot_a.primary_color)
+			_clothing_mat.set_shader_parameter("bottom_shadow", bot_a.shadow_color)
+
+	_clothing_mat.set_shader_parameter("shoes_equipped", shoe_a != null)
+	if shoe_a != null:
+		_clothing_mat.set_shader_parameter("shoes_primary", shoe_a.primary_color)
+		_clothing_mat.set_shader_parameter("shoes_shadow", shoe_a.shadow_color)
+
+	_clothing_mat.set_shader_parameter("gloves_equipped", glove_a != null)
+	if glove_a != null:
+		_clothing_mat.set_shader_parameter("gloves_primary", glove_a.primary_color)
+		_clothing_mat.set_shader_parameter("gloves_shadow", glove_a.shadow_color)
+
+
+func _get_head_anchor(anim: StringName, frame: int) -> Vector3:
+	var arr: Array = HEAD_ANCHORS.get(anim, HEAD_ANCHORS[&"idle"])
+	return arr[clampi(frame, 0, arr.size() - 1)]
+
+
+func _get_torso_anchor(anim: StringName, frame: int) -> Vector4:
+	var arr: Array = TORSO_ANCHORS.get(anim, TORSO_ANCHORS[&"idle"])
+	return arr[clampi(frame, 0, arr.size() - 1)]
+
+
+func _update_worn_accessories() -> void:
+	if not sprite:
+		return
+	var anim: StringName = sprite.animation
+	var f: int = sprite.frame
+	var head_a: Vector3 = _get_head_anchor(anim, f)
+	var torso_a: Vector4 = _get_torso_anchor(anim, f)
+
+	var hat: ArmorData = equipped_armor.get("hat", null) as ArmorData
+	if _worn_hat:
+		if hat != null and hat.wear_texture != null:
+			_worn_hat.texture = hat.wear_texture
+			_worn_hat.visible = true
+			var hpos := Vector2(head_a.x + hat.wear_offset.x, head_a.y + hat.wear_offset.y)
+			var hrot: float = head_a.z
+			if anim == &"climb" or anim == &"climb_rope":
+				hpos = Vector2(head_a.x, head_a.y + hat.wear_offset.y)
+				hrot = 0.0
+			_worn_hat.flip_h = sprite.flip_h
+			if sprite.flip_h:
+				_worn_hat.position = Vector2(-hpos.x, hpos.y)
+				_worn_hat.rotation_degrees = -hrot
+			else:
+				_worn_hat.position = hpos
+				_worn_hat.rotation_degrees = hrot
+		else:
+			_worn_hat.visible = false
+
+	var cape: ArmorData = equipped_armor.get("cape", null) as ArmorData
+	if _worn_cape:
+		if cape != null and cape.wear_texture != null:
+			_worn_cape.texture = cape.wear_texture
+			_worn_cape.visible = true
+			# Pin rotation pivot (0,0) directly onto the shoulder clasp so the cape NEVER detaches or floats!
+			_worn_cape.offset = Vector2(5.5, 6.5) if sprite.flip_h else Vector2(-5.5, 6.5)
+			var cpos := Vector2(torso_a.x + cape.wear_offset.x, torso_a.y + cape.wear_offset.y)
+			var crot: float = 0.0
+			var cz: int = -3
+			if anim == &"prone" or anim == &"prone_attack":
+				crot = 62.0
+				cz = 2
+			elif anim == &"climb" or anim == &"climb_rope":
+				crot = -16.0
+				cz = 1
+			elif anim == &"walk":
+				crot = [6.0, 11.0, 8.0, 5.0, 7.0, 12.0, 9.0, 6.0][clampi(f, 0, 7)]
+			elif anim == &"jump":
+				crot = [4.0, 18.0, 20.0, 16.0][clampi(f, 0, 3)]
+			elif anim == &"fall":
+				crot = 24.0
+			elif anim == &"land":
+				crot = 8.0
+			elif _is_attack_animation(anim):
+				crot = [2.0, -4.0, 14.0, 20.0, 16.0, 8.0, 4.0, 1.0][clampi(f, 0, 7)]
+			else:
+				crot = [0.0, 1.0, 2.0, 3.0, 2.0, 1.0, 0.0, 0.0][clampi(f, 0, 7)]
+			_worn_cape.z_index = cz
+			_worn_cape.flip_h = sprite.flip_h
+			if sprite.flip_h:
+				_worn_cape.position = Vector2(-cpos.x, cpos.y)
+				_worn_cape.rotation_degrees = -crot
+			else:
+				_worn_cape.position = cpos
+				_worn_cape.rotation_degrees = crot
+		else:
+			_worn_cape.visible = false
 
 
 func _update_held_weapon() -> void:
@@ -756,24 +985,11 @@ func _update_held_weapon() -> void:
 	var rot_deg: float = a.z
 	var z_ord: int = 1
 
-	# Compute gentle body bob for back/chest/climb/prone stances
-	var body_bob: float = 0.0
-	if anim == &"idle" and sprite.frame in [2, 3, 4]:
-		body_bob = -1.0
-	elif anim == &"walk":
-		body_bob = [0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0][clampi(sprite.frame, 0, 7)]
-	elif anim == &"jump":
-		body_bob = [1.5, -2.0, -2.0, -1.0][clampi(sprite.frame, 0, 3)]
-	elif anim == &"fall":
-		body_bob = [-1.0, 0.0][clampi(sprite.frame, 0, 1)]
-	elif anim == &"land":
-		body_bob = [2.0, 1.0][clampi(sprite.frame, 0, 1)]
-	elif anim == &"climb" or anim == &"climb_rope":
-		body_bob = [0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0][clampi(sprite.frame, 0, 7)]
-	elif anim == &"prone":
-		body_bob = [0.0, 0.0, -1.0, 0.0][clampi(sprite.frame, 0, 3)]
+	# Exact per-frame torso center for back-slung weapons so they stay glued to the body!
+	var torso_a: Vector4 = _get_torso_anchor(anim, idx)
+	var body_bob: float = torso_a.w - 4.5
 
-	if anim == &"climb":
+	if anim == &"climb" or anim == &"climb_rope":
 		if is_claw:
 			# Claw ALWAYS stays mounted right on the player's climbing hand!
 			pos = Vector2(a.x, a.y)
@@ -781,20 +997,9 @@ func _update_held_weapon() -> void:
 			z_ord = 1
 		else:
 			# ALL other weapons (including Staff) strap diagonally onto the player's back (on top of Shield z=1)!
-			pos = Vector2(0.0, 3.0 + body_bob)
+			pos = Vector2(torso_a.z, torso_a.w + 1.5)
 			rot_deg = 0.0 if weapon.wield_stance == &"2h_bow" else 50.0
 			z_ord = 2
-	elif anim == &"climb_rope":
-		if is_claw:
-			# Claw stays mounted directly on the rope-climbing hand!
-			pos = Vector2(a.x, a.y)
-			rot_deg = a.z
-			z_ord = 1
-		else:
-			# Side-hugging rope climb: weapons strap cleanly on the character's back (x=-10, on top of back shield z=-2)!
-			pos = Vector2(-10.0, 4.0 + body_bob)
-			rot_deg = 0.0 if weapon.wield_stance == &"2h_bow" else 50.0
-			z_ord = -1
 	elif anim == &"prone" or anim == &"prone_attack":
 		if is_claw:
 			# Claw ALWAYS stays mounted on the player's hand while prone & prone-attacking!
@@ -803,7 +1008,7 @@ func _update_held_weapon() -> void:
 			z_ord = 1
 		else:
 			# ALL other weapons rest flat along the player's horizontal back (on top of Shield z=1)!
-			pos = Vector2(-7.0, 15.0 + body_bob)
+			pos = Vector2(torso_a.z - 5.5, torso_a.w - 1.5)
 			rot_deg = 178.0
 			z_ord = 2
 	elif anim == &"attack_2h_swing":
@@ -874,17 +1079,15 @@ func _update_held_weapon() -> void:
 					rot_deg = -74.0 + (a.z - 22.0) * 0.25
 				z_ord = 1
 			&"2h_heavy", &"2h_pole":
-				# All 2H melee weapons (2H Sword/Axe/Hammer/Spear/Polearm) slung diagonally across the back:
-				# long handle sticks clearly out past the upper shoulder, weapon head hangs close to the ground!
-				# z_index = -1 sits cleanly on top of a back-slung shield (z_index = -2).
-				var walk_sway: float = (a.z - 22.0) * 0.18 if anim == &"walk" else 0.0
-				pos = Vector2(-2.5, 3.0 + body_bob)
+				# All 2H melee weapons (2H Sword/Axe/Hammer/Spear/Polearm) slung diagonally snug against the back!
+				var walk_sway: float = (a.z - 22.0) * 0.14 if anim == &"walk" else 0.0
+				pos = Vector2(torso_a.z - 1.5, torso_a.w - 1.2)
 				rot_deg = 50.0 + walk_sway
 				z_ord = -1
 			&"2h_bow":
-				# Bow straps cleanly across the player's back when not attacking!
-				var bow_sway: float = (a.z - 22.0) * 0.14 if anim == &"walk" else 0.0
-				pos = Vector2(-3.5, 3.0 + body_bob)
+				# Bow straps cleanly right onto the player's back when not attacking!
+				var bow_sway: float = (a.z - 22.0) * 0.12 if anim == &"walk" else 0.0
+				pos = Vector2(torso_a.z - 2.2, torso_a.w - 1.2)
 				rot_deg = -18.0 + bow_sway
 				z_ord = -1
 			&"1h_crossbow":
@@ -893,15 +1096,29 @@ func _update_held_weapon() -> void:
 				rot_deg = 6.0 + (a.z - 22.0) * 0.25
 				z_ord = 1
 			&"2h_crossbow":
-				# 2-Handed Heavy Crossbow straps diagonally across the player's back when not attacking!
-				var xb_sway: float = (a.z - 22.0) * 0.14 if anim == &"walk" else 0.0
-				pos = Vector2(-3.5, 3.5 + body_bob)
+				# 2-Handed Heavy Crossbow straps diagonally snug onto the player's back when not attacking!
+				var xb_sway: float = (a.z - 22.0) * 0.12 if anim == &"walk" else 0.0
+				pos = Vector2(torso_a.z - 2.2, torso_a.w - 0.8)
 				rot_deg = 48.0 + xb_sway
 				z_ord = -1
 			&"2h_claw":
-				# Claw is ALWAYS strapped directly onto the player's near hand!
-				pos = Vector2(a.x + 1.2, a.y)
-				rot_deg = a.z
+				# MapleStory Assassin claw: ALWAYS sits directly over the near hand!
+				# Points straight down toward the ground (90 deg) when idle, and swings naturally with the arm!
+				if anim == &"idle":
+					pos = Vector2(a.x + 0.2, a.y - 0.2)
+					rot_deg = 90.0
+				elif anim == &"walk":
+					pos = Vector2(a.x, a.y)
+					rot_deg = 90.0 + (a.z - 22.0) * 0.75
+				elif anim == &"jump" or anim == &"land":
+					pos = Vector2(a.x + 0.2, a.y)
+					rot_deg = 90.0 + (a.z - 22.0) * 0.55
+				elif anim == &"fall":
+					pos = Vector2(a.x, a.y)
+					rot_deg = 74.0 + (a.z + 25.0) * 0.40
+				else:
+					pos = Vector2(a.x, a.y)
+					rot_deg = 90.0
 				z_ord = 1
 
 	held_weapon.texture = tex
@@ -927,46 +1144,28 @@ func _update_held_shield() -> void:
 
 	held_shield.texture = equipped_shield.held_texture
 	held_shield.visible = true
-	var bob_y: float = 0.0
-	if anim == &"idle" and sprite.frame in [2, 3, 4]:
-		bob_y = -1.0
-	elif anim == &"walk":
-		bob_y = [0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0][clampi(sprite.frame, 0, 7)]
-	elif anim == &"jump":
-		bob_y = [1.5, -2.0, -2.0, -1.0][clampi(sprite.frame, 0, 3)]
-	elif anim == &"fall":
-		bob_y = [-1.0, 0.0][clampi(sprite.frame, 0, 1)]
-	elif anim == &"land":
-		bob_y = [2.0, 1.0][clampi(sprite.frame, 0, 1)]
-	elif anim == &"climb" or anim == &"climb_rope":
-		bob_y = [0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0][clampi(sprite.frame, 0, 7)]
-	elif anim == &"prone":
-		bob_y = [0.0, 0.0, -1.0, 0.0][clampi(sprite.frame, 0, 3)]
+	var torso_a: Vector4 = _get_torso_anchor(anim, sprite.frame)
+	var dx_body: float = torso_a.z - (-1.0)
+	var dy_body: float = torso_a.w - 4.5
 
 	var pos := Vector2.ZERO
 	var rot_deg: float = 0.0
-	if anim == &"climb":
+	if anim == &"climb" or anim == &"climb_rope":
 		# Strapped visibly right on the climbing character's back (underneath weapon at z=2!)
-		pos = Vector2(0.0, 4.0 + bob_y)
+		pos = Vector2(torso_a.z, torso_a.w + 2.0)
 		rot_deg = 0.0
 		held_shield.z_index = 1
-	elif anim == &"climb_rope":
-		# Strapped onto the side-hugging rope climber's back (underneath weapon at z=-1!)
-		pos = Vector2(-12.0, 5.0 + bob_y)
-		rot_deg = 0.0
-		held_shield.z_index = -2
 	elif anim == &"prone" or anim == &"prone_attack":
 		# Resting flat along the character's horizontal back (underneath weapon at z=2!)
-		pos = Vector2(-6.5, 16.5 + bob_y)
+		pos = Vector2(torso_a.z - 4.5, torso_a.w - 0.5)
 		rot_deg = 86.0
 		held_shield.z_index = 1
 	else:
-		# Shield sits strapped on the player's back (z=-2, underneath weapons) when not in use,
-		# and swings forward into an active off-hand guard (z=-1) while attacking or blocking!
+		# Shield hugs the player's back (z=-2) when idle/moving, and moves cleanly with the torso into guard!
 		var in_use: bool = _is_attack_animation(anim) or (Time.get_ticks_msec() < _shield_guard_until_ms)
 		var base_anchor: Vector2 = SHIELD_ANCHOR_GUARD if in_use else SHIELD_ANCHOR_BACK
 		held_shield.z_index = -1 if in_use else -2
-		pos = Vector2(base_anchor.x, base_anchor.y + bob_y)
+		pos = Vector2(base_anchor.x + dx_body, base_anchor.y + dy_body)
 		rot_deg = 0.0
 
 	if sprite.flip_h:
@@ -1155,7 +1354,7 @@ func _on_sprite_animation_finished() -> void:
 # --- INVENTORY, AMMO, SHIELD & WEAPON SYSTEM ---
 
 static func get_item_tab(res: Resource) -> int:
-	if res is WeaponData or res is ShieldData:
+	if res is WeaponData or res is ShieldData or res is ArmorData:
 		return INV_TAB_EQUIP
 	if res is AmmoData:
 		return INV_TAB_USE
@@ -1214,37 +1413,48 @@ func is_unarmed() -> bool:
 	return _get_active_weapon().is_unarmed
 
 
+func get_armor_bonus(field: String) -> int:
+	var total: int = 0
+	for k in ARMOR_SLOTS:
+		var a = equipped_armor.get(k, null)
+		if a is ArmorData:
+			total += int(a.get(field))
+	return total
+
+
 func get_total_defense() -> int:
 	var shield_def: int = equipped_shield.defense if equipped_shield != null else 0
-	var vit_def: int = int(floor(float(maxi(0, stat_vit - BASE_ATTRIBUTE_VALUE)) / 3.0))
-	return shield_def + vit_def
+	var armor_def: int = get_armor_bonus("defense")
+	var vit_def: int = int(floor(float(maxi(0, stat_vit + get_armor_bonus("bonus_vit") - BASE_ATTRIBUTE_VALUE)) / 3.0))
+	return shield_def + armor_def + vit_def
 
 
 func get_total_dodge_chance() -> float:
-	var agi_bonus: float = float(maxi(0, stat_agi - BASE_ATTRIBUTE_VALUE)) * 0.0025
+	var agi_bonus: float = float(maxi(0, stat_agi + get_armor_bonus("bonus_agi") - BASE_ATTRIBUTE_VALUE)) * 0.0025
 	return clampf(dodge_chance + agi_bonus, 0.0, 0.40)
 
 
 func get_total_crit_chance() -> float:
-	var luk_bonus: float = float(maxi(0, stat_luk - BASE_ATTRIBUTE_VALUE)) * 0.003
+	var luk_bonus: float = float(maxi(0, stat_luk + get_armor_bonus("bonus_luk") - BASE_ATTRIBUTE_VALUE)) * 0.003
 	return clampf(_get_active_weapon().crit_chance + luk_bonus, 0.0, 0.85)
 
 
 func get_stat_damage_bonus(weapon: WeaponData) -> int:
 	if weapon == null or weapon.is_unarmed or weapon.magic_attack > 0:
 		return 0
+	var atk_b: int = get_armor_bonus("bonus_atk")
 	if weapon.ammo_type in ["arrow", "bolt"]:
-		return int(floor(float(maxi(0, stat_dex - BASE_ATTRIBUTE_VALUE)) * 0.3))
+		return atk_b + int(floor(float(maxi(0, stat_dex + get_armor_bonus("bonus_dex") - BASE_ATTRIBUTE_VALUE)) * 0.3))
 	if weapon.wield_stance == &"2h_claw" or weapon.swing_animation == &"attack_dagger":
-		return int(floor(float(maxi(0, stat_luk - BASE_ATTRIBUTE_VALUE)) * 0.3))
-	return int(floor(float(maxi(0, stat_str - BASE_ATTRIBUTE_VALUE)) * 0.3))
+		return atk_b + int(floor(float(maxi(0, stat_luk + get_armor_bonus("bonus_luk") - BASE_ATTRIBUTE_VALUE)) * 0.3))
+	return atk_b + int(floor(float(maxi(0, stat_str + get_armor_bonus("bonus_str") - BASE_ATTRIBUTE_VALUE)) * 0.3))
 
 
 func get_total_magic_attack() -> int:
 	var w: WeaponData = _get_active_weapon()
 	if w.magic_attack <= 0:
 		return 0
-	return w.magic_attack + int(floor(float(maxi(0, stat_int - BASE_ATTRIBUTE_VALUE)) * 0.6))
+	return w.magic_attack + int(floor(float(maxi(0, stat_int + get_armor_bonus("bonus_int") - BASE_ATTRIBUTE_VALUE)) * 0.6))
 
 
 func allocate_stat(stat_key: String) -> void:
@@ -1518,7 +1728,149 @@ func _equip_from_inventory_server(slot_index: int) -> bool:
 		inventory_changed.emit()
 		return true
 
+	if item is ArmorData:
+		var new_armor := item as ArmorData
+		var skey: String = new_armor.slot_type
+		if not ARMOR_SLOTS.has(skey):
+			return false
+		var to_return: Array[ArmorData] = []
+		if skey == "overall":
+			if equipped_armor.get("overall") is ArmorData:
+				to_return.append(equipped_armor["overall"])
+			if equipped_armor.get("top") is ArmorData:
+				to_return.append(equipped_armor["top"])
+			if equipped_armor.get("bottom") is ArmorData:
+				to_return.append(equipped_armor["bottom"])
+		elif skey == "top" or skey == "bottom":
+			if equipped_armor.get(skey) is ArmorData:
+				to_return.append(equipped_armor[skey])
+			if equipped_armor.get("overall") is ArmorData:
+				to_return.append(equipped_armor["overall"])
+		else:
+			if equipped_armor.get(skey) is ArmorData:
+				to_return.append(equipped_armor[skey])
+
+		# Ensure enough room in Equip tab for any swapped-out items
+		var extra_needed: int = maxi(0, to_return.size() - 1)
+		var extra_slots: Array[int] = []
+		if extra_needed > 0:
+			var tab_start: int = INV_TAB_EQUIP * INV_TAB_SIZE
+			for i in range(tab_start, tab_start + INV_TAB_SIZE):
+				if i != slot_index and inventory[i] == null:
+					extra_slots.append(i)
+					if extra_slots.size() >= extra_needed:
+						break
+			if extra_slots.size() < extra_needed:
+				return false
+
+		# Place returned item(s) back into Equip tab
+		if to_return.is_empty():
+			inventory[slot_index] = null
+		else:
+			inventory[slot_index] = {"item": to_return[0], "count": 1}
+			for j in range(1, to_return.size()):
+				inventory[extra_slots[j - 1]] = {"item": to_return[j], "count": 1}
+
+		# Clear conflicting slots and equip the new piece!
+		if skey == "overall":
+			_set_armor_slot_server("top", null)
+			_set_armor_slot_server("bottom", null)
+		elif skey == "top" or skey == "bottom":
+			_set_armor_slot_server("overall", null)
+		_set_armor_slot_server(skey, new_armor)
+
+		_sync_slot_to_owner(slot_index)
+		for es in extra_slots:
+			_sync_slot_to_owner(es)
+		inventory_changed.emit()
+		return true
+
 	return false
+
+
+func unequip_armor(slot_key: String) -> bool:
+	if not ARMOR_SLOTS.has(slot_key):
+		return false
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server() and is_multiplayer_authority():
+		request_unequip_armor.rpc_id(1, slot_key)
+		return true
+	return _unequip_armor_server(slot_key)
+
+
+@rpc("any_peer", "reliable")
+func request_unequip_armor(slot_key: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+		return
+	_unequip_armor_server(slot_key)
+
+
+func _unequip_armor_server(slot_key: String) -> bool:
+	if not ARMOR_SLOTS.has(slot_key):
+		return false
+	var cur = equipped_armor.get(slot_key, null)
+	if not (cur is ArmorData):
+		return false
+	var empty_idx: int = _find_empty_slot_for_tab(INV_TAB_EQUIP)
+	if empty_idx == -1:
+		return false
+	inventory[empty_idx] = {"item": cur, "count": 1}
+	_set_armor_slot_server(slot_key, null)
+	_sync_slot_to_owner(empty_idx)
+	inventory_changed.emit()
+	return true
+
+
+func _set_armor_slot_server(slot_key: String, armor: ArmorData) -> void:
+	equipped_armor[slot_key] = armor
+	_reapply_armor_vital_bonuses_server()
+	_on_armor_updated()
+	var apath: String = armor.resource_path if armor != null else ""
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_sync_armor_slot.rpc(slot_key, apath)
+
+
+func _reapply_armor_vital_bonuses_server() -> void:
+	var new_hp_b: int = get_armor_bonus("bonus_hp")
+	var new_mp_b: int = get_armor_bonus("bonus_mp")
+	var d_hp: int = new_hp_b - _applied_armor_hp_bonus
+	var d_mp: int = new_mp_b - _applied_armor_mp_bonus
+	_applied_armor_hp_bonus = new_hp_b
+	_applied_armor_mp_bonus = new_mp_b
+	if d_hp != 0:
+		max_hp = maxi(20, max_hp + d_hp)
+		current_hp = clampi(current_hp + maxi(0, d_hp), 1, max_hp)
+	if d_mp != 0:
+		max_mp = maxi(10, max_mp + d_mp)
+		current_mp = clampi(current_mp + maxi(0, d_mp), 0, max_mp)
+	if d_hp != 0 or d_mp != 0:
+		if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+			_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
+			_sync_vitals_and_economy()
+
+
+func _on_armor_updated() -> void:
+	_apply_clothing_shader()
+	_update_worn_accessories()
+	armor_changed.emit()
+	stats_changed.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _sync_armor_slot(slot_key: String, armor_res_path: String) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	if not ARMOR_SLOTS.has(slot_key):
+		return
+	if armor_res_path != "" and ResourceLoader.exists(armor_res_path):
+		var loaded := load(armor_res_path)
+		if loaded is ArmorData:
+			equipped_armor[slot_key] = loaded
+			_on_armor_updated()
+			return
+	equipped_armor[slot_key] = null
+	_on_armor_updated()
 
 
 func unequip_weapon() -> bool:
@@ -1997,7 +2349,7 @@ func take_contact_damage(amount: int, from_pos: Vector2) -> void:
 		current_mp = max_mp
 		_sync_stats.rpc(level, current_hp, max_hp, current_exp, exp_to_next)
 		_sync_vitals_and_economy()
-		var respawn_pos := Vector2(-1030.0, 70.0)
+		var respawn_pos := Vector2(-1635.0, 70.0)
 		var wm := _get_world_map()
 		if wm and wm.has_method("get_zone_spawn_position"):
 			respawn_pos = wm.get_zone_spawn_position(current_zone_name)
@@ -2015,6 +2367,7 @@ func _on_blocked_effect() -> void:
 	_shield_guard_until_ms = Time.get_ticks_msec() + 700
 	_update_held_shield()
 	_spawn_floating_notice("BLOCK!", Color(0.45, 0.88, 1.0))
+	SoundManager.play("block", -1.0, 0.05)
 	_play_iframe_blink()
 
 
@@ -2023,6 +2376,7 @@ func _on_dodged_effect() -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	_spawn_floating_notice("MISS!", Color(0.85, 0.95, 1.0))
+	SoundManager.play("dodge_miss", -2.0, 0.06)
 	_play_iframe_blink()
 
 
@@ -2033,17 +2387,18 @@ func _on_damaged_effect(amount: int, knock_dir: float) -> void:
 
 	_ranged_shot_token += 1
 	if is_multiplayer_authority():
-		_stop_climbing()
-		_is_prone = false
-		_is_attacking = false
-		_is_prone_attacking = false
-		_is_landing = false
-		_knockback_timer = knockback_lock_time
-		_coyote_timer = 0.0
-		_jump_buffer_timer = 0.0
-		velocity = Vector2(knock_dir * knockback_velocity.x, knockback_velocity.y)
+		if not _is_climbing:
+			_is_prone = false
+			_is_attacking = false
+			_is_prone_attacking = false
+			_is_landing = false
+			_knockback_timer = knockback_lock_time
+			_coyote_timer = 0.0
+			_jump_buffer_timer = 0.0
+			velocity = Vector2(knock_dir * knockback_velocity.x, knockback_velocity.y)
 
 	_spawn_player_damage_number(amount)
+	SoundManager.play("player_hurt", -2.0, 0.05)
 	_play_iframe_blink()
 
 
@@ -2162,6 +2517,7 @@ func _sync_stats(new_lvl: int, new_hp: int, new_max_hp: int, new_exp: int, new_e
 func _show_level_up_effect() -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	SoundManager.play("level_up", 1.0, 0.0)
 
 	var label := Label.new()
 	label.text = "LEVEL UP! (Lv.%d)" % level
@@ -2252,6 +2608,28 @@ func _get_world_map() -> Node2D:
 	return null
 
 
+func _send_initial_spawn_to_owner(zone_name: String, spawn_pos: Vector2) -> void:
+	if not (multiplayer.has_multiplayer_peer() and multiplayer.is_server()):
+		return
+	var owner_id: int = get_multiplayer_authority()
+	if owner_id != 1:
+		_apply_initial_spawn.rpc_id(owner_id, zone_name, spawn_pos)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_initial_spawn(zone_name: String, spawn_pos: Vector2) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	if not is_multiplayer_authority():
+		return
+	current_zone_name = zone_name
+	global_position = spawn_pos
+	velocity = Vector2.ZERO
+	_apply_zone_visuals_and_camera()
+	if camera:
+		camera.reset_smoothing()
+
+
 func _apply_zone_visuals_and_camera() -> void:
 	if not is_multiplayer_authority():
 		return
@@ -2292,6 +2670,7 @@ func travel_to_zone(zone_name: String, dest_pos: Vector2) -> void:
 	if wm and wm.has_method("get_zone_display_name"):
 		banner = wm.get_zone_display_name(zone_name)
 	_spawn_floating_notice("Entered %s" % banner, Color(0.55, 0.96, 1.0))
+	SoundManager.play("portal_warp", 0.0, 0.02)
 
 	if multiplayer.has_multiplayer_peer():
 		if multiplayer.is_server():
@@ -2314,10 +2693,10 @@ func request_zone_travel(zone_name: String, dest_pos: Vector2) -> void:
 func _handle_zone_travel_server(zone_name: String, dest_pos: Vector2) -> void:
 	current_zone_name = zone_name
 	global_position = dest_pos
-	if zone_name == "PayonAntTunnel":
+	if zone_name == "PortBreeze" or zone_name == "PayonAntTunnel":
 		_record_progress_server("entered_payon", 1)
-		if active_quests.has("q6_shanks_voyage") and not completed_quests.has("q6_shanks_voyage"):
-			_complete_quest_server("q6_shanks_voyage")
+		if active_quests.has("q6_brine_voyage") and not completed_quests.has("q6_brine_voyage"):
+			_complete_quest_server("q6_brine_voyage")
 
 
 # --- SERVER-AUTHORITATIVE TUTORIAL QUEST SYSTEM ---
@@ -2325,6 +2704,7 @@ func _handle_zone_travel_server(zone_name: String, dest_pos: Vector2) -> void:
 func accept_quest(quest_id: String) -> void:
 	if not QuestData.QUESTS.has(quest_id):
 		return
+	SoundManager.play("quest_accept", 0.0, 0.0)
 	if multiplayer.has_multiplayer_peer():
 		if multiplayer.is_server():
 			_accept_quest_server(quest_id)
@@ -2353,8 +2733,8 @@ func _accept_quest_server(quest_id: String) -> void:
 	if prereq != "" and not completed_quests.has(prereq):
 		return
 	active_quests.append(quest_id)
-	# Classic Maple Island Roger's Lesson: gently nibbles 15 HP and hands you 2 Red Potions so you can test healing!
-	if quest_id == "q2_roger_apple":
+	# Pip's Apple Lesson: gently nibbles 15 HP and hands you 2 Red Potions so you can test healing!
+	if quest_id == "q2_pip_lesson":
 		if current_hp > 20:
 			current_hp = maxi(20, current_hp - 15)
 		server_give_item("res://resources/items/red_potion.tres", 2)
@@ -2479,6 +2859,7 @@ func _show_quest_complete_banner(quest_title: String, reward_exp: int) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	_spawn_floating_notice("%s Complete! +%d EXP" % [quest_title, reward_exp], Color(1.0, 0.90, 0.25))
+	SoundManager.play("quest_complete", 1.0, 0.0)
 
 
 # --- NOVICE JOB, FIRST AID SKILL (LV 1..5 -> 1:1 TO 10:1 MP-TO-HP), BLITS & LOOT PICKUP ---
@@ -2585,6 +2966,7 @@ func _show_heal_effect(heal_amount: int, mp_spent: int) -> void:
 		tw.tween_property(sprite, "modulate", Color.WHITE, 0.24)
 	var txt: String = ("+%d HP (-%d MP)" % [heal_amount, mp_spent]) if mp_spent > 0 else ("+%d HP" % heal_amount)
 	_spawn_floating_notice(txt, Color(0.42, 0.98, 0.56))
+	SoundManager.play("skill_first_aide" if mp_spent > 0 else "potion_use", 0.0, 0.03)
 
 
 func _sync_vitals_and_economy() -> void:
@@ -2655,7 +3037,7 @@ func cast_mana_convert() -> void:
 		return
 	if current_hp <= MANA_CONVERT_HP_COST:
 		_last_mana_convert_ms = now
-		_spawn_floating_notice("HP too low for Mana Convert!", Color(1.0, 0.45, 0.45))
+		_spawn_floating_notice("HP too low for MP Aide!", Color(1.0, 0.45, 0.45))
 		return
 	_last_mana_convert_ms = now
 	if multiplayer.has_multiplayer_peer():
@@ -2702,6 +3084,7 @@ func _show_mana_convert_effect(mp_gained: int, hp_spent: int) -> void:
 		tw.tween_property(sprite, "modulate", Color(0.62, 0.84, 1.45, 1.0), 0.12)
 		tw.tween_property(sprite, "modulate", Color.WHITE, 0.24)
 	_spawn_floating_notice("+%d MP (-%d HP)" % [mp_gained, hp_spent], Color(0.45, 0.82, 1.0))
+	SoundManager.play("skill_mp_aide", 0.0, 0.03)
 
 
 # --- Z KEY LOOT PICKUP ---
@@ -2911,6 +3294,7 @@ func _show_mp_restore_effect(mp_amount: int) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	_spawn_floating_notice("+%d MP" % mp_amount, Color(0.45, 0.80, 1.0))
+	SoundManager.play("potion_use", 0.0, 0.03)
 
 
 func buy_from_shop(vendor_id: String, item_id: String, qty: int = 1) -> void:
@@ -3088,5 +3472,3 @@ func _drop_item_slot_server(slot_idx: int, qty: int) -> void:
 		var facing: float = -1.0 if (sprite and sprite.flip_h) else 1.0
 		var drop_pos: Vector2 = global_position + Vector2(facing * 26.0, -10.0)
 		wm.spawn_loot_drop(drop_pos, rpath, drop_qty)
-
-

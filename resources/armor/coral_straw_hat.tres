@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ArmorData" format=3]
+
+[ext_resource type="Script" path="res://scripts/armor_data.gd" id="1_armor"]
+[ext_resource type="Texture2D" path="res://sprites/armor/icon_coral_straw_hat.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://sprites/armor/wear_coral_straw_hat.png" id="3_wear"]
+
+[resource]
+script = ExtResource("1_armor")
+armor_id = "coral_straw_hat"
+armor_name = "Coral Straw Hat"
+slot_type = "hat"
+description = "A woven golden straw sun-hat tied with a silky coral ribbon and hibiscus blossom."
+icon = ExtResource("2_icon")
+wear_texture = ExtResource("3_wear")
+wear_offset = Vector2(0, 2.8)
+defense = 2
+bonus_agi = 1
+intrinsic_value = 110
