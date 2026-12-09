@@ -3,3 +3,6 @@
 /android/
 build/
 export/
+
+# Godot 4 auto-generated import metadata
+*.import
